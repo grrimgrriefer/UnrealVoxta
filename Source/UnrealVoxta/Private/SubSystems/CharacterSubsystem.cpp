@@ -42,6 +42,12 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{
 				m_OnChatStarted.Broadcast();
 			});
+
+		m_chatStartedHandle = m_voxtaClient->OnChatEnded().AddLambda(
+			[this](const FString& chatId)
+			{
+				m_OnChatEnded.Broadcast();
+			});
 	}
 }
 void UCharacterSubsystem::Deinitialize()
@@ -128,53 +134,57 @@ void UCharacterSubsystem::UnregisterNPC(APawn* npc)
 		UE_LOGFMT(LogVoxta, Warning, "[{0}] Pawn {1} cannot be unregistered, as it was not registered?", StaticClass()->GetName(), npc->GetName());
 	}
 }
+APawn* UCharacterSubsystem::FindPawnByCharacterId(const FString& characterId) const
+{
+	ensureAlways(!characterId.IsEmpty());
+
+	for (const auto& [weakPawn, registeredId] : m_registeredNpcs)
+	{
+		if (registeredId.Equals(characterId, ESearchCase::IgnoreCase))
+		{
+			return weakPawn.Get();
+		}
+	}
+	UE_LOGFMT(LogVoxta, Warning, "[{0}] Couldn't find Pawn for characterId {1}, was it not registered?", StaticClass()->GetName(), characterId);
+	return nullptr;
+}
 bool UCharacterSubsystem::TryStartConversation(APawn* npc)
 {
 	ensureAlways(IsValid(npc));
 	ensureAlways(m_voxtaClient.IsValid());
 
-	if (!m_voxtaClient->AreServicesRunning())
+	const FString* characterId = m_registeredNpcs.Find(npc);
+	if (!characterId)
 	{
-		UE_LOGFMT(LogVoxta, Warning, "[{0}] Voxta services (STT/TTS/TextGen) are not running!", StaticClass()->GetName());
-	}
-
-	if (m_activeNpc.Get() == npc)
-	{
-		UE_LOGFMT(LogVoxta, Warning, "[{0}] Pawn {1} cannot start conversation, as it was already active?", StaticClass()->GetName(), npc->GetName());
+		UE_LOGFMT(LogVoxta, Warning, "[{0}] Pawn {1} cannot start conversation: not registered.",
+			StaticClass()->GetName(), npc->GetName());
 		return false;
 	}
 
-	auto characterId = m_registeredNpcs.Find(npc);
-	if (characterId == nullptr)
-	{
-		UE_LOGFMT(LogVoxta, Warning, "[{0}] Pawn {1} cannot start conversation, as it wasn't registered first.", StaticClass()->GetName(), npc->GetName());
-		return false;
-	}
-
-	m_activeNpc = npc;
-
-	FVoxtaTryStartChatPayload payload;
-	payload.m_ChatCharacter = *characterId;
-	m_voxtaClient->TrySendFlowEvent(TAG_Voxta_Request_StartChat, true, FConstStructView::Make(payload));
-
-	// TOOD: this probably should get fired by that Task that is entered/left that handles the actual chat
-	// or do we want to trigger this while the chat is still being started in the background? Not sure.
-	m_OnCurrentConversableNpcChanged.Broadcast(m_activeNpc.Get());
-
-	return true;
+	return m_voxtaClient->TryStartChat(*characterId);
 }
-void UCharacterSubsystem::StopConversation()
+void UCharacterSubsystem::StopConversation() const
 {
-	m_activeNpc = nullptr;
-	m_OnCurrentConversableNpcChanged.Broadcast(nullptr);
+	if (m_voxtaClient.IsValid())
+	{
+		m_voxtaClient->StopChat();
+	}
 }
 APawn* UCharacterSubsystem::GetCurrentConversationNpc() const
 {
-	return m_activeNpc.Get();
+	ensureAlways(m_voxtaClient.IsValid());
+	const FString& activeCharId = m_voxtaClient->GetActiveCharacterId();
+	if (activeCharId.IsEmpty())
+	{
+		return nullptr;
+	}
+
+	return FindPawnByCharacterId(activeCharId);
 }
 bool UCharacterSubsystem::IsInOngoingConversation() const
 {
-	return m_activeNpc.IsValid();
+	ensureAlways(m_voxtaClient.IsValid());
+	return m_voxtaClient->IsInOngoingConversation();
 }
 APawn* UCharacterSubsystem::TryGetNearestNPC(const APawn* player) const
 {
@@ -202,16 +212,13 @@ APawn* UCharacterSubsystem::TryGetNearestNPC(const APawn* player) const
 
 	return nearestNpc;
 }
-void UCharacterSubsystem::SubmitMessageFromPlayer(const FText& messageText)
+void UCharacterSubsystem::SubmitMessageFromPlayer(const FText& messageText) const
 {
+	ensureAlways(m_voxtaClient.IsValid());
 	if (messageText.IsEmptyOrWhitespace())
 	{
 		return;
 	}
 
-	// TODO: Get player name from Voxta
-	const FText playerSpeaker = NSLOCTEXT("Conversation", "YouSpeaker", "You");
-	m_OnTranscriptEntryAdded.Broadcast(playerSpeaker, messageText);
-
-	// TODO: Forward input to Voxta
+	m_voxtaClient->TrySendUserTextMessage(messageText.ToString());
 }

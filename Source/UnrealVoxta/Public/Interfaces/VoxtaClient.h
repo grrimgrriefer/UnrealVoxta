@@ -6,6 +6,7 @@
 #include "UObject/Interface.h"
 #include "VoxtaClient.generated.h"
 
+struct FVoxtaActiveChatSession;
 struct FVoxtaCharacterData;
 struct FVoxtaRuntimeData;
 struct FGameplayTag;
@@ -28,14 +29,17 @@ DECLARE_MULTICAST_DELEGATE_OneParam(
 	FOnVoxtaChatStarted,
 	const FString& /*chatId*/
 );
+DECLARE_MULTICAST_DELEGATE(FOnVoxtaChatEnded);
 DECLARE_MULTICAST_DELEGATE_OneParam(
 	FOnVoxtaCharactersLoaded,
 	const TConstArrayView<FVoxtaCharacterData>&) /*characters*/;
 
 /**
- * Lower-level subsystem for Voxta integration.
+ * Main subsystem for Voxta integration.
  *
  * Can be used if you don't intend on using APawns to map VoxtaCharacters onto via the UCharacterSubsystem.
+ *
+ * Is persistent across the entire gameinstance.
  */
 class UNREALVOXTA_API IVoxtaClient
 {
@@ -44,17 +48,29 @@ class UNREALVOXTA_API IVoxtaClient
 public:
 	static IVoxtaClient* Get(const UObject* worldContextObject);
 
-
 	virtual FOnVoxtaChatLoadingProgress& OnChatLoadingProgress() = 0;
 	virtual FOnVoxtaChatStarted& OnChatStarted() = 0;
+	virtual FOnVoxtaChatEnded& OnChatEnded() = 0;
 	virtual FOnVoxtaCharactersLoaded& OnCharactersLoaded() = 0;
 
+	// General purpose
 	virtual void EnsureConnectionWithServer() = 0;
 	virtual bool TrySendFlowEvent(FGameplayTag tag, bool hasPayload, const FConstStructView& payload) = 0;
 
+	// General states
 	virtual bool AreServicesRunning() const = 0;
 	virtual const TSet<VoxtaClientState>& GetStates() const = 0;
 	virtual const FVoxtaUserConfiguration& GetUserConfiguration() const = 0;
 	virtual TConstArrayView<FVoxtaCharacterData> GetAvailableCharacters() const = 0;
 	virtual const FVoxtaCharacterData* TryGetCharacterById(const FString& charId) const = 0;
+
+	// Chat-session specific states
+	virtual const FVoxtaActiveChatSession& GetActiveChatSession() const = 0;
+	virtual const FString& GetActiveCharacterId() const = 0;
+	virtual bool IsInOngoingConversation() const = 0;
+
+	// Chat-session interactions
+	virtual bool TryStartChat(const FString& characterId, const FString& contextText = FString()) = 0;
+	virtual void StopChat() = 0;
+	virtual bool TrySendUserTextMessage(const FString& messageText) = 0;
 };

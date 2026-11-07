@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "StateTree/Tasks/VoxtaTryConnectTask.h"
+#include "StateTree/Tasks/VoxtaTryStartChatTask.h"
 
 #pragma region UGameInstanceSubsystem
 void UVoxtaStateTreeSubsystem::Initialize(FSubsystemCollectionBase& collection)
@@ -118,6 +119,10 @@ FOnVoxtaChatStarted& UVoxtaStateTreeSubsystem::OnChatStarted()
 {
 	return m_chatStartedDelegate;
 }
+FOnVoxtaChatEnded& UVoxtaStateTreeSubsystem::OnChatEnded()
+{
+	return m_chatEndedDelegate;
+}
 FOnVoxtaCharactersLoaded& UVoxtaStateTreeSubsystem::OnCharactersLoaded()
 {
 	return m_charactersLoadedDelegate;
@@ -185,8 +190,84 @@ const FVoxtaCharacterData* UVoxtaStateTreeSubsystem::TryGetCharacterById(const F
 		return charData.m_Id.Equals(charId, ESearchCase::IgnoreCase);
 	});
 }
-#pragma endregion
 
+const FVoxtaActiveChatSession& UVoxtaStateTreeSubsystem::GetActiveChatSession() const
+{
+	return m_runtimeData.m_ActiveSession;
+}
+
+const FString& UVoxtaStateTreeSubsystem::GetActiveCharacterId() const
+{
+	return m_runtimeData.m_ActiveSession.m_CharacterId;
+}
+
+bool UVoxtaStateTreeSubsystem::IsInOngoingConversation() const
+{
+	return m_runtimeData.m_ActiveSession.IsValid();
+}
+
+bool UVoxtaStateTreeSubsystem::TryStartChat(const FString& characterId, const FString& contextText)
+{
+	if (characterId.IsEmpty())
+	{
+		UE_LOGFMT(LogVoxta, Warning, "[{0}] Cannot start chat: characterId is empty.", StaticClass()->GetName());
+		return false;
+	}
+
+	if (!m_currentStates.Contains(VoxtaClientState::Authenticated))
+	{
+		UE_LOGFMT(LogVoxta, Warning, "[{0}] Cannot start chat: client is not authenticated.", StaticClass()->GetName());
+		return false;
+	}
+
+	if (IsInOngoingConversation() || m_currentStates.Contains(VoxtaClientState::AttemptingToStartChat))
+	{
+		UE_LOGFMT(LogVoxta, Warning, "[{0}] Cannot start chat: conversation already active or starting.", StaticClass()->GetName());
+		return false;
+	}
+
+	FVoxtaTryStartChatPayload payload;
+	payload.m_ChatCharacter = characterId;
+
+	return TrySendFlowEvent(TAG_Voxta_Request_StartChat, true, FConstStructView::Make(payload));
+}
+
+void UVoxtaStateTreeSubsystem::StopChat()
+{
+	if (!IsInOngoingConversation())
+	{
+		UE_LOGFMT(LogVoxta, Verbose, "[{0}] StopChat ignored: no active conversation session.", StaticClass()->GetName());
+		return;
+	}
+
+	TrySendFlowEvent(TAG_Voxta_Request_StopChat, false, FConstStructView());
+}
+
+bool UVoxtaStateTreeSubsystem::TrySendUserTextMessage(const FString& messageText)
+{
+	if (messageText.IsEmpty())
+	{
+		return false;
+	}
+
+	if (!IsInOngoingConversation())
+	{
+		UE_LOGFMT(LogVoxta, Warning, "[{0}] Cannot send text message: no active conversation session.", StaticClass()->GetName());
+		return false;
+	}
+
+	ensureAlways(m_voxtaApiHandler);
+	if (!m_voxtaApiHandler)
+	{
+		return false;
+	}
+
+	return m_voxtaApiHandler->TrySendSendTextMessagePayload(
+		m_runtimeData.m_ActiveSession.m_SessionId,
+		messageText
+	);
+}
+#pragma endregion
 
 bool UVoxtaStateTreeSubsystem::TryMarkNewStateActive(VoxtaClientState voxtaClientState)
 {
@@ -213,10 +294,19 @@ void UVoxtaStateTreeSubsystem::NotifyChatLoadingProgress(const FString& sessionI
 	// TODO: validate the session to the current chat
 	m_chatLoadingProgressDelegate.Broadcast(text, progress);
 }
-void UVoxtaStateTreeSubsystem::NotifyChatStarted(const FString& sessionId, const FString& chatId)
+void UVoxtaStateTreeSubsystem::NotifyChatStarted(const FString& sessionId, const FString& chatId, const FString& chatCharacterId)
 {
+	m_runtimeData.m_ActiveSession.m_SessionId = sessionId;
+	m_runtimeData.m_ActiveSession.m_ChatId = chatId;
+	m_runtimeData.m_ActiveSession.m_CharacterId = chatCharacterId;
+
 	m_chatStartedDelegate.Broadcast(chatId);
 	TrySendFlowEvent(TAG_Voxta_Notify_StartedChat, false, FConstStructView());
+}
+void UVoxtaStateTreeSubsystem::NotifyChatEnded()
+{
+	m_runtimeData.m_ActiveSession.Reset();
+	m_chatEndedDelegate.Broadcast();
 }
 void UVoxtaStateTreeSubsystem::SetRuntimeData(const FVoxtaRuntimeData& runtimeData)
 {
@@ -237,7 +327,7 @@ void UVoxtaStateTreeSubsystem::OnVoxtaDisconnected()
 {
 	UE_LOGFMT(LogVoxta, Warning, "[{0}] Voxta Socket Disconnected.", StaticClass()->GetName());
 	// TODO: handle this in the statetree
-}
+	}
 void UVoxtaStateTreeSubsystem::OnVoxtaServicesUpdated(const FVoxtaPayload_ModuleRuntimeInstancesResponse& response)
 {
 	m_runtimeData.m_Services.Empty();

@@ -53,6 +53,31 @@ struct UNREALVOXTA_API FVoxtaServiceStatus
 };
 
 USTRUCT(BlueprintType)
+struct UNREALVOXTA_API FVoxtaActiveChatSession
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_SessionId;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_ChatId;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_CharacterId;
+
+	bool IsValid() const
+	{
+		return !m_SessionId.IsEmpty() && !m_CharacterId.IsEmpty();
+	}
+
+	void Reset()
+	{
+		m_SessionId.Empty();
+		m_ChatId.Empty();
+		m_CharacterId.Empty();
+	}
+};
+
+USTRUCT(BlueprintType)
 struct UNREALVOXTA_API FVoxtaRuntimeData
 {
 	GENERATED_BODY()
@@ -65,6 +90,8 @@ struct UNREALVOXTA_API FVoxtaRuntimeData
 	FString m_ServerVersion;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TArray<FVoxtaServiceStatus> m_Services;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FVoxtaActiveChatSession m_ActiveSession;
 
 	bool AreServicesRunning() const
 	{

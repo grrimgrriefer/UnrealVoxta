@@ -44,6 +44,7 @@ public:
 #pragma region IVoxtaClient
 	virtual FOnVoxtaChatLoadingProgress& OnChatLoadingProgress() override;
 	virtual FOnVoxtaChatStarted& OnChatStarted() override;
+	virtual FOnVoxtaChatEnded& OnChatEnded() override;
 	virtual FOnVoxtaCharactersLoaded& OnCharactersLoaded() override;
 	virtual void EnsureConnectionWithServer() override;
 	virtual bool TrySendFlowEvent(FGameplayTag tag, bool hasPayload, const FConstStructView& payload) override;
@@ -52,6 +53,12 @@ public:
 	virtual const FVoxtaUserConfiguration& GetUserConfiguration() const override;
 	virtual TConstArrayView<FVoxtaCharacterData> GetAvailableCharacters() const override;
 	virtual const FVoxtaCharacterData* TryGetCharacterById(const FString& charId) const override;
+	virtual const FVoxtaActiveChatSession& GetActiveChatSession() const override;
+	virtual const FString& GetActiveCharacterId() const override;
+	virtual bool IsInOngoingConversation() const override;
+	virtual bool TryStartChat(const FString& characterId, const FString& contextText = FString()) override;
+	virtual void StopChat() override;
+	virtual bool TrySendUserTextMessage(const FString& messageText) override;
 #pragma endregion
 
 	bool TryMarkNewStateActive(VoxtaClientState voxtaClientState);
@@ -60,7 +67,8 @@ public:
 	bool TryUnbindContextData(UObject* data);
 
 	void NotifyChatLoadingProgress(const FString& sessionId, const FText& text, float progress);
-	void NotifyChatStarted(const FString& sessionId, const FString& chatId);
+	void NotifyChatStarted(const FString& sessionId, const FString& chatId, const FString& chatCharacterId);
+	void NotifyChatEnded();
 	void SetRuntimeData(const FVoxtaRuntimeData& runtimeData);
 
 protected:
@@ -86,6 +94,7 @@ private:
 
 	FOnVoxtaChatLoadingProgress m_chatLoadingProgressDelegate;
 	FOnVoxtaChatStarted m_chatStartedDelegate;
+	FOnVoxtaChatEnded m_chatEndedDelegate;
 	FOnVoxtaCharactersLoaded m_charactersLoadedDelegate;
 
 	StateTreeContextBinder m_contextBinder;
