@@ -91,7 +91,7 @@ struct UNREALVOXTA_API FVoxtaRuntimeData
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TArray<FVoxtaServiceStatus> m_Services;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	FVoxtaActiveChatSession m_ActiveSession;
+	FVoxtaActiveChatSession m_ActiveChatSession;
 
 	bool AreServicesRunning() const
 	{

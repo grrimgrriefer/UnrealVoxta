@@ -44,7 +44,7 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			});
 
 		m_chatStartedHandle = m_voxtaClient->OnChatEnded().AddLambda(
-			[this](const FString& chatId)
+			[this]()
 			{
 				m_OnChatEnded.Broadcast();
 			});

@@ -193,17 +193,17 @@ const FVoxtaCharacterData* UVoxtaStateTreeSubsystem::TryGetCharacterById(const F
 
 const FVoxtaActiveChatSession& UVoxtaStateTreeSubsystem::GetActiveChatSession() const
 {
-	return m_runtimeData.m_ActiveSession;
+	return m_runtimeData.m_ActiveChatSession;
 }
 
 const FString& UVoxtaStateTreeSubsystem::GetActiveCharacterId() const
 {
-	return m_runtimeData.m_ActiveSession.m_CharacterId;
+	return m_runtimeData.m_ActiveChatSession.m_CharacterId;
 }
 
 bool UVoxtaStateTreeSubsystem::IsInOngoingConversation() const
 {
-	return m_runtimeData.m_ActiveSession.IsValid();
+	return m_runtimeData.m_ActiveChatSession.IsValid();
 }
 
 bool UVoxtaStateTreeSubsystem::TryStartChat(const FString& characterId, const FString& contextText)
@@ -262,10 +262,7 @@ bool UVoxtaStateTreeSubsystem::TrySendUserTextMessage(const FString& messageText
 		return false;
 	}
 
-	return m_voxtaApiHandler->TrySendSendTextMessagePayload(
-		m_runtimeData.m_ActiveSession.m_SessionId,
-		messageText
-	);
+	return m_voxtaApiHandler->TrySendSendTextMessagePayload(m_runtimeData.m_ActiveChatSession.m_SessionId, messageText);
 }
 #pragma endregion
 
@@ -296,17 +293,18 @@ void UVoxtaStateTreeSubsystem::NotifyChatLoadingProgress(const FString& sessionI
 }
 void UVoxtaStateTreeSubsystem::NotifyChatStarted(const FString& sessionId, const FString& chatId, const FString& chatCharacterId)
 {
-	m_runtimeData.m_ActiveSession.m_SessionId = sessionId;
-	m_runtimeData.m_ActiveSession.m_ChatId = chatId;
-	m_runtimeData.m_ActiveSession.m_CharacterId = chatCharacterId;
+	m_runtimeData.m_ActiveChatSession.m_SessionId = sessionId;
+	m_runtimeData.m_ActiveChatSession.m_ChatId = chatId;
+	m_runtimeData.m_ActiveChatSession.m_CharacterId = chatCharacterId;
 
 	m_chatStartedDelegate.Broadcast(chatId);
 	TrySendFlowEvent(TAG_Voxta_Notify_StartedChat, false, FConstStructView());
 }
 void UVoxtaStateTreeSubsystem::NotifyChatEnded()
 {
-	m_runtimeData.m_ActiveSession.Reset();
+	m_runtimeData.m_ActiveChatSession.Reset();
 	m_chatEndedDelegate.Broadcast();
+	TrySendFlowEvent(TAG_Voxta_Notify_EndedChat, false, FConstStructView());
 }
 void UVoxtaStateTreeSubsystem::SetRuntimeData(const FVoxtaRuntimeData& runtimeData)
 {
@@ -327,7 +325,7 @@ void UVoxtaStateTreeSubsystem::OnVoxtaDisconnected()
 {
 	UE_LOGFMT(LogVoxta, Warning, "[{0}] Voxta Socket Disconnected.", StaticClass()->GetName());
 	// TODO: handle this in the statetree
-	}
+}
 void UVoxtaStateTreeSubsystem::OnVoxtaServicesUpdated(const FVoxtaPayload_ModuleRuntimeInstancesResponse& response)
 {
 	m_runtimeData.m_Services.Empty();

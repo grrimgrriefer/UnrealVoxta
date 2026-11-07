@@ -70,18 +70,23 @@ EStateTreeRunStatus FVoxtaTryStartChatTask::EnterState(FStateTreeExecutionContex
 
 			if (UVoxtaStateTreeSubsystem* subsystem = Cast<UVoxtaStateTreeSubsystem>(strongContext.GetOwner().Get()))
 			{
-				subsystem->NotifyChatStarted(response.sessionId, response.chatId);
+				// TODO: make it possible to chat with multiple characters
+				subsystem->NotifyChatStarted(response.sessionId, response.chatId, response.characters[0].id);
 			}
 		});
 
 	FString debugContext = TEXT("Just a debug chat session, in an empty void. Kinda cold here tbh.");
-	voxtaApiHandler->TrySendStartChatPayload(instanceData.m_ChatCharacter, debugContext);
-
-	return EStateTreeRunStatus::Running;
+	if (voxtaApiHandler->TrySendStartChatPayload(instanceData.m_ChatCharacter, debugContext))
+	{
+		return EStateTreeRunStatus::Running;
+	}
+	else
+	{
+		UE_LOGFMT(LogVoxta, Error, "[{0}] Failed to start chat.", StaticStruct()->GetName());
+		return EStateTreeRunStatus::Failed;
+	}
 }
-void FVoxtaTryStartChatTask::ExitState(
-	FStateTreeExecutionContext& context,
-	const FStateTreeTransitionResult& transitions) const
+void FVoxtaTryStartChatTask::ExitState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const
 {
 	FInstanceDataType& instanceData = context.GetInstanceData(*this);
 	UVoxtaApiHandler* voxtaApiHandler = context.GetExternalDataPtr(m_VoxtaApiHandlerHandle);
