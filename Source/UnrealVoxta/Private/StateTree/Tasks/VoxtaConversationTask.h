@@ -15,6 +15,7 @@ struct UNREALVOXTA_API FVoxtaConversationTaskInstanceData
 	GENERATED_BODY()
 
 	FDelegateHandle m_ChatEndedDelegateHandle;
+	FDelegateHandle m_ChatUpdateDelegateHandle;
 };
 
 /**

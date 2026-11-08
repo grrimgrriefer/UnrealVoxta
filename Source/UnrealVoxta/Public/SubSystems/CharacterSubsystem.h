@@ -29,7 +29,7 @@ class UNREALVOXTA_API UCharacterSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
-	FOnActiveNpcChanged m_OnCurrentConversableNpcChanged;
+	// Forwarded events
 	FOnChatLoadingProgress m_OnChatLoadingProgress;
 	FOnChatStarted m_OnChatStarted;
 	FOnChatEnded m_OnChatEnded;
@@ -63,4 +63,5 @@ private:
 	FDelegateHandle m_chatStartedHandle;
 	FDelegateHandle m_chatLoadingHandle;
 	FDelegateHandle m_chatEndedHandle;
+	FDelegateHandle m_userMessageHandle;
 };

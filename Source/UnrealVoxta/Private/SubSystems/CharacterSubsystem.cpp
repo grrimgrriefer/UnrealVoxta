@@ -36,17 +36,20 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{
 				m_OnChatLoadingProgress.Broadcast(statusText, progress);
 			});
-
 		m_chatStartedHandle = m_voxtaClient->OnChatStarted().AddLambda(
 			[this](const FString& chatId)
 			{
 				m_OnChatStarted.Broadcast();
 			});
-
-		m_chatStartedHandle = m_voxtaClient->OnChatEnded().AddLambda(
+		m_chatEndedHandle = m_voxtaClient->OnChatEnded().AddLambda(
 			[this]()
 			{
 				m_OnChatEnded.Broadcast();
+			});
+		m_userMessageHandle = m_voxtaClient->OnUserMessageReceived().AddLambda(
+			[this](const FText& messageText)
+			{
+				m_OnTranscriptEntryAdded.Broadcast(FText::FromString(m_voxtaClient->GetUserName()), messageText);
 			});
 	}
 }
@@ -63,6 +66,16 @@ void UCharacterSubsystem::Deinitialize()
 		{
 			m_voxtaClient->OnChatStarted().Remove(m_chatStartedHandle);
 			m_chatStartedHandle.Reset();
+		}
+		if (m_chatEndedHandle.IsValid())
+		{
+			m_voxtaClient->OnChatEnded().Remove(m_chatEndedHandle);
+			m_chatEndedHandle.Reset();
+		}
+		if (m_userMessageHandle.IsValid())
+		{
+			m_voxtaClient->OnUserMessageReceived().Remove(m_userMessageHandle);
+			m_userMessageHandle.Reset();
 		}
 	}
 	Super::Deinitialize();

@@ -127,6 +127,10 @@ FOnVoxtaCharactersLoaded& UVoxtaStateTreeSubsystem::OnCharactersLoaded()
 {
 	return m_charactersLoadedDelegate;
 }
+FOnVoxtaUserMessageReceived& UVoxtaStateTreeSubsystem::OnUserMessageReceived()
+{
+	return m_userMessageReceivedDelegate;
+}
 void UVoxtaStateTreeSubsystem::EnsureConnectionWithServer()
 {
 	if (m_currentStates.Contains(VoxtaClientState::Authenticated))
@@ -178,6 +182,10 @@ const TSet<VoxtaClientState>& UVoxtaStateTreeSubsystem::GetStates() const
 const FVoxtaUserConfiguration& UVoxtaStateTreeSubsystem::GetUserConfiguration() const
 {
 	return m_voxtaUserConfiguration;
+}
+const FString& UVoxtaStateTreeSubsystem::GetUserName() const
+{
+	return m_runtimeData.m_User.m_Name;
 }
 TConstArrayView<FVoxtaCharacterData> UVoxtaStateTreeSubsystem::GetAvailableCharacters() const
 {
@@ -305,6 +313,22 @@ void UVoxtaStateTreeSubsystem::NotifyChatEnded()
 	m_runtimeData.m_ActiveChatSession.Reset();
 	m_chatEndedDelegate.Broadcast();
 	TrySendFlowEvent(TAG_Voxta_Notify_EndedChat, false, FConstStructView());
+}
+void UVoxtaStateTreeSubsystem::NotifyUserMessageReceived(const FString& sessionId, const FString& senderId, const FString& text)
+{
+	ensureAlways(!m_runtimeData.m_User.m_Id.IsEmpty());
+	const bool isUserSender = senderId.Equals(m_runtimeData.m_User.m_Id, ESearchCase::IgnoreCase);
+
+	if (!isUserSender)
+	{
+		UE_LOGFMT(LogVoxta, Error, "[{0}] Received user message but senderId {1} did not match userId? {2}.",
+			StaticClass()->GetName(),
+			senderId,
+			m_runtimeData.m_User.m_Id);
+		return;
+	}
+
+	m_userMessageReceivedDelegate.Broadcast(FText::FromString(text));
 }
 void UVoxtaStateTreeSubsystem::SetRuntimeData(const FVoxtaRuntimeData& runtimeData)
 {

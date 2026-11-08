@@ -32,7 +32,12 @@ DECLARE_MULTICAST_DELEGATE_OneParam(
 DECLARE_MULTICAST_DELEGATE(FOnVoxtaChatEnded);
 DECLARE_MULTICAST_DELEGATE_OneParam(
 	FOnVoxtaCharactersLoaded,
-	const TConstArrayView<FVoxtaCharacterData>&) /*characters*/;
+	const TConstArrayView<FVoxtaCharacterData>& /*characters*/
+);
+DECLARE_MULTICAST_DELEGATE_OneParam(
+	FOnVoxtaUserMessageReceived,
+	const FText& /*messageText*/
+);
 
 /**
  * Main subsystem for Voxta integration.
@@ -52,6 +57,7 @@ public:
 	virtual FOnVoxtaChatStarted& OnChatStarted() = 0;
 	virtual FOnVoxtaChatEnded& OnChatEnded() = 0;
 	virtual FOnVoxtaCharactersLoaded& OnCharactersLoaded() = 0;
+	virtual FOnVoxtaUserMessageReceived& OnUserMessageReceived() = 0;
 
 	// General purpose
 	virtual void EnsureConnectionWithServer() = 0;
@@ -61,6 +67,7 @@ public:
 	virtual bool AreServicesRunning() const = 0;
 	virtual const TSet<VoxtaClientState>& GetStates() const = 0;
 	virtual const FVoxtaUserConfiguration& GetUserConfiguration() const = 0;
+	virtual const FString& GetUserName() const = 0;
 	virtual TConstArrayView<FVoxtaCharacterData> GetAvailableCharacters() const = 0;
 	virtual const FVoxtaCharacterData* TryGetCharacterById(const FString& charId) const = 0;
 
