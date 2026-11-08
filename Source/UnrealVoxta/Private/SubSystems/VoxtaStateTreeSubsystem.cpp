@@ -330,7 +330,7 @@ void UVoxtaStateTreeSubsystem::OnVoxtaServicesUpdated(const FVoxtaPayload_Module
 {
 	m_runtimeData.m_Services.Empty();
 
-	for (const FVoxtaPayload_ModuleRuntimeInstance& instance : response.instances)
+	for (const FVoxtaPayload_ModuleRuntimeInstancesResponse_Instance& instance : response.instances)
 	{
 		FVoxtaServiceStatus serviceStatus;
 		serviceStatus.m_Name = instance.name;

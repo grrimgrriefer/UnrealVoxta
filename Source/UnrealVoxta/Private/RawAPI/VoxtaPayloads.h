@@ -7,13 +7,15 @@
 
 // The structs in this file map 1:1 to the data structures that the VoxtaServer expects in requests/responses
 // These should be kept exclusive for communication through the SignalR socket, and should not be used by any other system.
+//
+// NOTE: Never share nested types for multiple calls as the server responds with nonstandard structures frequently
 
 // ====================
-// SHARED & NESTED TYPES
+// NESTED TYPES
 // ====================
 
 USTRUCT()
-struct FVoxtaPayload_EntityData
+struct FVoxtaPayload_WelcomeResponse_EntityData
 {
 	GENERATED_BODY()
 
@@ -24,7 +26,18 @@ struct FVoxtaPayload_EntityData
 };
 
 USTRUCT()
-struct FVoxtaPayload_CharacterData
+struct FVoxtaPayload_ChatStartedResponse_EntityData
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString id;
+	UPROPERTY()
+	FString name;
+};
+
+USTRUCT()
+struct FVoxtaPayload_CharacterListLoadedResponse_Character
 {
 	GENERATED_BODY()
 
@@ -38,12 +51,12 @@ struct FVoxtaPayload_CharacterData
 	bool explicitContent = false;
 	UPROPERTY()
 	bool favorite = false;
-	UPROPERTY()
+	UPROPERTY(meta=(Optional))
 	FString thumbnailUrl;
 };
 
 USTRUCT()
-struct FVoxtaPayload_AudioCapabilities
+struct FVoxtaPayload_AuthenticateRequest_AudioCapabilities
 {
 	GENERATED_BODY()
 
@@ -56,7 +69,7 @@ struct FVoxtaPayload_AudioCapabilities
 };
 
 USTRUCT()
-struct FVoxtaPayload_ContextData
+struct FVoxtaPayload_StartChatRequest_ContextData
 {
 	GENERATED_BODY()
 
@@ -65,7 +78,25 @@ struct FVoxtaPayload_ContextData
 };
 
 USTRUCT()
-struct FVoxtaPayload_ModuleRuntimeInstance
+struct FVoxtaPayload_ContextUpdatedResponse_ContextData
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString text;
+};
+
+USTRUCT()
+struct FVoxtaPayload_UpdateContextRequest_ContextData
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString text;
+};
+
+USTRUCT()
+struct FVoxtaPayload_ModuleRuntimeInstancesResponse_Instance
 {
 	GENERATED_BODY()
 
@@ -82,7 +113,31 @@ struct FVoxtaPayload_ModuleRuntimeInstance
 };
 
 USTRUCT()
-struct FVoxtaPayload_ServiceEntryData
+struct FVoxtaPayload_ConfigurationResponse_Services_Entry
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString name;
+	UPROPERTY()
+	FString id;
+};
+
+USTRUCT()
+struct FVoxtaPayload_ConfigurationResponse_Services
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<FVoxtaPayload_ConfigurationResponse_Services_Entry> textGen;
+	UPROPERTY()
+	TArray<FVoxtaPayload_ConfigurationResponse_Services_Entry> speechToText;
+	UPROPERTY()
+	TArray<FVoxtaPayload_ConfigurationResponse_Services_Entry> textToSpeech;
+};
+
+USTRUCT()
+struct FVoxtaPayload_ChatStartedResponse_Services_Entry
 {
 	GENERATED_BODY()
 
@@ -93,20 +148,20 @@ struct FVoxtaPayload_ServiceEntryData
 };
 
 USTRUCT()
-struct FVoxtaPayload_Services
+struct FVoxtaPayload_ChatStartedResponse_Services
 {
 	GENERATED_BODY()
 
 	UPROPERTY()
-	FVoxtaPayload_ServiceEntryData textGen;
+	FVoxtaPayload_ChatStartedResponse_Services_Entry textGen;
 	UPROPERTY()
-	FVoxtaPayload_ServiceEntryData speechToText;
+	FVoxtaPayload_ChatStartedResponse_Services_Entry speechToText;
 	UPROPERTY()
-	FVoxtaPayload_ServiceEntryData textToSpeech;
+	FVoxtaPayload_ChatStartedResponse_Services_Entry textToSpeech;
 };
 
 USTRUCT()
-struct FVoxtaPayload_ConfigurationService
+struct FVoxtaPayload_ConfigurationResponse_Configuration_Services_Entry
 {
 	GENERATED_BODY()
 
@@ -117,22 +172,22 @@ struct FVoxtaPayload_ConfigurationService
 };
 
 USTRUCT()
-struct FVoxtaPayload_ConfigurationServices
+struct FVoxtaPayload_ConfigurationResponse_Configuration_Services
 {
 	GENERATED_BODY()
 
 	UPROPERTY()
-	FVoxtaPayload_ConfigurationService textGen;
+	FVoxtaPayload_ConfigurationResponse_Configuration_Services_Entry textGen;
 	UPROPERTY()
-	FVoxtaPayload_ConfigurationService speechToText;
+	FVoxtaPayload_ConfigurationResponse_Configuration_Services_Entry speechToText;
 	UPROPERTY()
-	FVoxtaPayload_ConfigurationService textToSpeech;
+	FVoxtaPayload_ConfigurationResponse_Configuration_Services_Entry textToSpeech;
 	UPROPERTY()
-	FVoxtaPayload_ConfigurationService actionInference;
+	FVoxtaPayload_ConfigurationResponse_Configuration_Services_Entry actionInference;
 };
 
 USTRUCT()
-struct FVoxtaPayload_Configuration
+struct FVoxtaPayload_ConfigurationResponse_Configuration
 {
 	GENERATED_BODY()
 
@@ -143,7 +198,7 @@ struct FVoxtaPayload_Configuration
 	UPROPERTY()
 	bool isDefault = false;
 	UPROPERTY()
-	FVoxtaPayload_ConfigurationServices services;
+	FVoxtaPayload_ConfigurationResponse_Configuration_Services services;
 };
 
 // ====================
@@ -164,7 +219,7 @@ struct FVoxtaPayload_AuthenticateRequest
 	UPROPERTY()
 	TArray<FString> scope = { TEXT("role:app") };
 	UPROPERTY()
-	FVoxtaPayload_AudioCapabilities capabilities;
+	FVoxtaPayload_AuthenticateRequest_AudioCapabilities capabilities;
 };
 
 USTRUCT()
@@ -188,7 +243,7 @@ struct FVoxtaPayload_StartChatRequest
 	UPROPERTY()
 	TArray<FString> characterIds;
 	UPROPERTY()
-	TArray<FVoxtaPayload_ContextData> contexts;
+	TArray<FVoxtaPayload_StartChatRequest_ContextData> contexts;
 };
 
 USTRUCT()
@@ -263,7 +318,7 @@ struct FVoxtaPayload_UpdateContextRequest
 	UPROPERTY()
 	FString contextKey;
 	UPROPERTY()
-	TArray<FVoxtaPayload_ContextData> contexts;
+	TArray<FVoxtaPayload_UpdateContextRequest_ContextData> contexts;
 	UPROPERTY()
 	TArray<FString> setFlags;
 };
@@ -300,17 +355,15 @@ struct FVoxtaPayload_WelcomeResponse : public FVoxtaPayload_BaseResponse
 	GENERATED_BODY()
 
 	UPROPERTY()
-	FVoxtaPayload_EntityData user;
+	FVoxtaPayload_WelcomeResponse_EntityData user;
 	UPROPERTY()
-	FVoxtaPayload_EntityData assistant;
+	FVoxtaPayload_WelcomeResponse_EntityData assistant;
 	UPROPERTY()
-	FVoxtaPayload_EntityData favorite;
+	FVoxtaPayload_WelcomeResponse_EntityData favorite;
 	UPROPERTY()
 	FString voxtaServerVersion;
 	UPROPERTY()
 	FString apiVersion;
-	UPROPERTY()
-	FString registeredClientVersion;
 };
 
 USTRUCT()
@@ -319,7 +372,7 @@ struct FVoxtaPayload_ModuleRuntimeInstancesResponse : public FVoxtaPayload_BaseR
 	GENERATED_BODY()
 
 	UPROPERTY()
-	TArray<FVoxtaPayload_ModuleRuntimeInstance> instances;
+	TArray<FVoxtaPayload_ModuleRuntimeInstancesResponse_Instance> instances;
 };
 
 USTRUCT()
@@ -328,9 +381,9 @@ struct FVoxtaPayload_ConfigurationResponse : public FVoxtaPayload_BaseResponse
 	GENERATED_BODY()
 
 	UPROPERTY()
-	FVoxtaPayload_Services services;
+	FVoxtaPayload_ConfigurationResponse_Services services;
 	UPROPERTY()
-	TArray<FVoxtaPayload_Configuration> configurations;
+	TArray<FVoxtaPayload_ConfigurationResponse_Configuration> configurations;
 };
 
 USTRUCT()
@@ -339,7 +392,7 @@ struct FVoxtaPayload_CharacterListLoadedResponse : public FVoxtaPayload_BaseResp
 	GENERATED_BODY()
 
 	UPROPERTY()
-	TArray<FVoxtaPayload_CharacterData> characters;
+	TArray<FVoxtaPayload_CharacterListLoadedResponse_Character> characters;
 };
 
 USTRUCT()
@@ -347,8 +400,8 @@ struct FVoxtaPayload_ContextUpdatedResponse : public FVoxtaPayload_BaseResponse
 {
 	GENERATED_BODY()
 
-	UPROPERTY()
-	TArray<FVoxtaPayload_ContextData> contexts;
+	UPROPERTY(meta=(Optional))
+	TArray<FVoxtaPayload_ContextUpdatedResponse_ContextData> contexts;
 };
 
 USTRUCT()
@@ -387,11 +440,11 @@ struct FVoxtaPayload_ChatStartedResponse : public FVoxtaPayload_BaseResponse
 	UPROPERTY()
 	FString chatId;
 	UPROPERTY()
-	FVoxtaPayload_EntityData user;
+	FVoxtaPayload_ChatStartedResponse_EntityData user;
 	UPROPERTY()
-	TArray<FVoxtaPayload_EntityData> characters;
+	TArray<FVoxtaPayload_ChatStartedResponse_EntityData> characters;
 	UPROPERTY()
-	FVoxtaPayload_Services services;
+	FVoxtaPayload_ChatStartedResponse_Services services;
 	UPROPERTY()
 	FString sessionId;
 };
@@ -456,7 +509,7 @@ struct FVoxtaPayload_ChatUpdateResponse : public FVoxtaPayload_BaseResponse
 	GENERATED_BODY()
 
 	UPROPERTY()
-	FString chatId;
+	FString sessionId;
 	UPROPERTY()
 	FString messageId;
 	UPROPERTY()

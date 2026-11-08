@@ -59,7 +59,7 @@ bool UVoxtaApiHandler::TrySendLoadCharactersPayload() const
 }
 bool UVoxtaApiHandler::TrySendStartChatPayload(const FString& characterId, const FString& chatContext) const
 {
-	FVoxtaPayload_ContextData contextData;
+	FVoxtaPayload_StartChatRequest_ContextData contextData;
 	contextData.text = chatContext;
 
 	FVoxtaPayload_StartChatRequest requestPayload;
@@ -147,6 +147,7 @@ void UVoxtaApiHandler::RegisterResponseRoute(const FString& actionName)
 		if (!ValidateJsonObjectAgainstStruct(T::StaticStruct(), jsonObject, validationError))
 		{
 			UE_LOGFMT(LogVoxta, Error, "[{0}] Validation failed for {1}: {2}", StaticClass()->GetName(), T::StaticStruct()->GetName(), validationError);
+			ensureAlways(validationError.IsEmpty());
 			return;
 		}
 #endif

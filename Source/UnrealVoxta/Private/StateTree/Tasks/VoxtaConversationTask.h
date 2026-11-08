@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "VoxtaBaseTask.h"
 #include "VoxtaClientState.h"
-#include "VoxtaTryStartChatTask.generated.h"
+#include "VoxtaConversationTask.generated.h"
 
 class UVoxtaApiHandler;
 

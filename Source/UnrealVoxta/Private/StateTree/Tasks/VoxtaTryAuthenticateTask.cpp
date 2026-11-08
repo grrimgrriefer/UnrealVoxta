@@ -67,7 +67,7 @@ EStateTreeRunStatus FVoxtaTryAuthenticateTask::EnterState(FStateTreeExecutionCon
 			runtimeData.m_User.m_Name = responseContainer->m_welcomeResponse->user.name;
 			runtimeData.m_ServerVersion = responseContainer->m_welcomeResponse->voxtaServerVersion;
 
-			for (const FVoxtaPayload_CharacterData& responsePayloadChar : responseContainer->m_characterListResponse->characters)
+			for (const FVoxtaPayload_CharacterListLoadedResponse_Character& responsePayloadChar : responseContainer->m_characterListResponse->characters)
 			{
 				FVoxtaCharacterData charData;
 				charData.m_Id = responsePayloadChar.id;
