@@ -29,12 +29,12 @@ stateDiagram-v2
 			state Authenticated {
 				Idle --> StartingChat : User or NPC initiated chat
 
-				state Chatting {
-					GeneratingReply --> AudioPlayback : Audio generated and imported into UE
-					AudioPlayback --> WaitingForUserResponse : Audio finished & Mic is activated
-					GeneratingReply --> WaitingForUserResponse : Reply was text-only
-					WaitingForUserResponse --> GeneratingReply : Speech started & completed events triggered
-				}
+				state Voxta_Chatting {
+					Voxta_WaitingForUserResponse --> Voxta_StreamingReply : User message sent
+					Voxta_StreamingReply --> Voxta_WaitingForUserResponse : last chunk received & playback finished
+					Voxta_StreamingReply --> Voxta_WaitingForUserResponse : User interruption
+					Voxta_StreamingReply --> Voxta_StreamingReply : recieving chunks
+                }
 				
 				StartingChat --> Chatting : Sever is ready for chat
 				Chatting --> Idle : User or NPC ended chat
@@ -174,4 +174,37 @@ sequenceDiagram
 	UVoxtaStateTreeSubsystem->>+Internal StateTree: Send event to trigger Chatting state
 	Internal StateTree->>+Internal StateTree: Deactivate StartingChat sub-state<br /> and activate Chatting state transition
 	Internal StateTree->>+UVoxtaStateTreeSubsystem: Update status (Chatting)
+
+    loop While in chat
+		UCharacterSubsystem->>+IVoxtaClient: SubmitMessageFromPlayer(text)
+		UVoxtaStateTreeSubsystem->>+UVoxtaApiHandler: SendTextMessage(sessionId, text)
+		UVoxtaApiHandler->>+UVoxtaSocketHandler: Trigger raw SignalR message
+
+		UVoxtaSocketHandler->>+UVoxtaApiHandler: Return raw SignalR response
+			Note over UVoxtaApiHandler: Broadcast message: update (User message echo)
+		UVoxtaApiHandler->>+Internal StateTree: OnResponse: ChatUpdate
+		Internal StateTree->>+UVoxtaStateTreeSubsystem: NotifyUserMessageReceived
+		IVoxtaClient->>+UCharacterSubsystem: Broadcast user message to transcript
+
+		UVoxtaSocketHandler->>+UVoxtaApiHandler: Return raw SignalR response
+			Note over UVoxtaApiHandler: Broadcast message: replyStart
+		UVoxtaApiHandler->>+Internal StateTree: OnResponse: ReplyStart
+		Internal StateTree->>+UVoxtaStateTreeSubsystem: Notify that reply has started
+		UVoxtaStateTreeSubsystem->>+Internal StateTree: Trigger StreamingReply substate
+		Internal StateTree->>+UVoxtaStateTreeSubsystem: Update status (StreamingReply)
+
+		loop While receiving reply chunks
+			UVoxtaSocketHandler->>+UVoxtaApiHandler: Return raw SignalR response
+				Note over UVoxtaApiHandler: Broadcast message: replyChunk (text, audioUrl)
+			UVoxtaApiHandler->>+Internal StateTree: OnResponse: ReplyChunk
+			Internal StateTree->>+UVoxtaStateTreeSubsystem: Notify new chunk of reply received
+			IVoxtaClient->>+UCharacterSubsystem: Broadcast reply chunk
+			Note over UCharacterSubsystem: Broadcast chunks as received from the server
+		end
+
+        UVoxtaSocketHandler->>+UVoxtaApiHandler: Return raw SignalR response
+            Note over UVoxtaApiHandler: Broadcast message: replyEnd
+        UVoxtaApiHandler->>+Internal StateTree: OnResponse: ReplyEnd
+        Internal StateTree->>+UVoxtaStateTreeSubsystem: Notify reply finished
+	end
 ```

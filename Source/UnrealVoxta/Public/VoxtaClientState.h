@@ -27,7 +27,6 @@ enum class VoxtaClientState : uint8
 	AttemptingToStartChat		UMETA(DisplayName = "AttemptingToStartChat"),
 	InConversation				UMETA(DisplayName = "InConversation"),
 
-	GeneratingReply				UMETA(DisplayName = "GeneratingReply"),
-	AudioPlayback				UMETA(DisplayName = "AudioPlayback"),
+	StreamingReply				UMETA(DisplayName = "StreamingReply"),
 	WaitingForUserResponse		UMETA(DisplayName = "WaitingForUserResponse")
 };
