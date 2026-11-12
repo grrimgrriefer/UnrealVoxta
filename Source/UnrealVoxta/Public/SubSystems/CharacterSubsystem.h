@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "UObject/WeakInterfacePtr.h"
+#include "VoxtaRuntimeData.h"
 #include "CharacterSubsystem.generated.h"
 
 class IVoxtaClient;
@@ -15,6 +16,9 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnChatLoadingProgress, const FText&, float
 DECLARE_MULTICAST_DELEGATE(FOnChatStarted);
 DECLARE_MULTICAST_DELEGATE(FOnChatEnded);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnTranscriptEntryAdded, const FText&, const FText&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnReplyChunkReceived, const FVoxtaReplyChunkData&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnReplyEnded, const FString&);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnReplyCancelled, const FString&, const FString&);
 
 /**
  * High-level subsystem for Voxta integration.
@@ -34,13 +38,16 @@ public:
 	FOnChatStarted m_OnChatStarted;
 	FOnChatEnded m_OnChatEnded;
 	FOnTranscriptEntryAdded m_OnTranscriptEntryAdded;
+	FOnReplyChunkReceived m_OnReplyChunkReceived;
+	FOnReplyEnded m_OnReplyEnded;
+	FOnReplyCancelled m_OnReplyCancelled;
 
 	virtual bool ShouldCreateSubsystem(UObject* outer) const override;
-    virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 
 	// Pawn mapping
-	bool TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& voxtaChardata);
+	bool TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& voxtaCharData);
 	bool IsNpcRegistered(const APawn* conversableNPC) const;
 	void UnregisterNPC(APawn* npc);
 	APawn* FindPawnByCharacterId(const FString& characterId) const;
@@ -49,6 +56,7 @@ public:
 	bool TryStartConversation(APawn* npc);
 	void StopConversation() const;
 	void SubmitMessageFromPlayer(const FText& messageText) const;
+	const FVoxtaActiveReplyData* GetActiveReply() const;
 
 	// APawn related utility
 	APawn* GetCurrentConversationNpc() const;
@@ -64,4 +72,7 @@ private:
 	FDelegateHandle m_chatLoadingHandle;
 	FDelegateHandle m_chatEndedHandle;
 	FDelegateHandle m_userMessageHandle;
+	FDelegateHandle m_replyChunkHandle;
+	FDelegateHandle m_replyEndedHandle;
+	FDelegateHandle m_replyCancelledHandle;
 };

@@ -51,6 +51,21 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{
 				m_OnTranscriptEntryAdded.Broadcast(FText::FromString(m_voxtaClient->GetUserName()), messageText);
 			});
+		m_replyChunkHandle = m_voxtaClient->OnReplyChunkReceived().AddLambda(
+			[this](const FVoxtaReplyChunkData& chunkData)
+			{
+				m_OnReplyChunkReceived.Broadcast(chunkData);
+			});
+		m_replyEndedHandle = m_voxtaClient->OnReplyEnded().AddLambda(
+			[this](const FString& messageId)
+			{
+				m_OnReplyEnded.Broadcast(messageId);
+			});
+		m_replyCancelledHandle = m_voxtaClient->OnReplyCancelled().AddLambda(
+			[this](const FString& messageId, const FString& reason)
+			{
+				m_OnReplyCancelled.Broadcast(messageId, reason);
+			});
 	}
 }
 void UCharacterSubsystem::Deinitialize()
@@ -77,26 +92,41 @@ void UCharacterSubsystem::Deinitialize()
 			m_voxtaClient->OnUserMessageReceived().Remove(m_userMessageHandle);
 			m_userMessageHandle.Reset();
 		}
+		if (m_replyChunkHandle.IsValid())
+		{
+			m_voxtaClient->OnReplyChunkReceived().Remove(m_replyChunkHandle);
+			m_replyChunkHandle.Reset();
+		}
+		if (m_replyEndedHandle.IsValid())
+		{
+			m_voxtaClient->OnReplyEnded().Remove(m_replyEndedHandle);
+			m_replyEndedHandle.Reset();
+		}
+		if (m_replyCancelledHandle.IsValid())
+		{
+			m_voxtaClient->OnReplyCancelled().Remove(m_replyCancelledHandle);
+			m_replyCancelledHandle.Reset();
+		}
 	}
 	Super::Deinitialize();
 }
-bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& voxtaChardata)
+bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& voxtaCharData)
 {
 	ensureAlways(IsValid(npc));
-	ensureAlways(!voxtaChardata.m_Id.IsEmpty());
+	ensureAlways(!voxtaCharData.m_Id.IsEmpty());
 
 	if (m_registeredNpcs.Contains(npc))
 	{
 		UE_LOGFMT(LogVoxta, Error, "[{0}] Pawn {1} cannot be registered to {2} as it was already registered to {3}.",
 			StaticClass()->GetName(),
 			npc->GetName(),
-			voxtaChardata.m_Id,
+			voxtaCharData.m_Id,
 			m_registeredNpcs[npc]);
 		return false;
 	}
 	else
 	{
-		const TWeakObjectPtr<APawn>* previousPawn = m_registeredNpcs.FindKey(voxtaChardata.m_Id);
+		const TWeakObjectPtr<APawn>* previousPawn = m_registeredNpcs.FindKey(voxtaCharData.m_Id);
 		if (previousPawn != nullptr)
 		{
 			if (!previousPawn->IsValid())
@@ -104,14 +134,14 @@ bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& 
 				UE_LOGFMT(LogVoxta, Error, "[{0}] Pawn {1} cannot be registered to {2}. Another pawn has already been registered to it but has been deleted?",
 					StaticClass()->GetName(),
 					npc->GetName(),
-					voxtaChardata.m_Id);
+					voxtaCharData.m_Id);
 			}
 			else
 			{
 				UE_LOGFMT(LogVoxta, Error, "[{0}] Pawn {1} cannot be registered to {2}. Another pawn has already been registered to it but has been deleted?",
 					StaticClass()->GetName(),
 					npc->GetName(),
-					voxtaChardata.m_Id,
+					voxtaCharData.m_Id,
 					previousPawn->Get()->GetName());
 			}
 
@@ -119,10 +149,10 @@ bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& 
 		}
 	}
 
-	m_registeredNpcs.Add(npc, voxtaChardata.m_Id);
+	m_registeredNpcs.Add(npc, voxtaCharData.m_Id);
 	if (IVoxtaCharacter* voxtaChar = Cast<IVoxtaCharacter>(npc))
 	{
-		voxtaChar->OnRegistered(voxtaChardata);
+		voxtaChar->OnRegistered(voxtaCharData);
 	}
 
 	return true;
@@ -183,6 +213,20 @@ void UCharacterSubsystem::StopConversation() const
 		m_voxtaClient->StopChat();
 	}
 }
+void UCharacterSubsystem::SubmitMessageFromPlayer(const FText& messageText) const
+{
+	ensureAlways(m_voxtaClient.IsValid());
+	if (messageText.IsEmptyOrWhitespace())
+	{
+		return;
+	}
+
+	m_voxtaClient->TrySendUserTextMessage(messageText.ToString());
+}
+const FVoxtaActiveReplyData* UCharacterSubsystem::GetActiveReply() const
+{
+	return m_voxtaClient.IsValid() ? &m_voxtaClient->GetActiveReply() : nullptr;
+}
 APawn* UCharacterSubsystem::GetCurrentConversationNpc() const
 {
 	ensureAlways(m_voxtaClient.IsValid());
@@ -224,14 +268,4 @@ APawn* UCharacterSubsystem::TryGetNearestNPC(const APawn* player) const
 	}
 
 	return nearestNpc;
-}
-void UCharacterSubsystem::SubmitMessageFromPlayer(const FText& messageText) const
-{
-	ensureAlways(m_voxtaClient.IsValid());
-	if (messageText.IsEmptyOrWhitespace())
-	{
-		return;
-	}
-
-	m_voxtaClient->TrySendUserTextMessage(messageText.ToString());
 }
