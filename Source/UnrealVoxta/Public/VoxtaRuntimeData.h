@@ -78,6 +78,55 @@ struct UNREALVOXTA_API FVoxtaActiveChatSession
 };
 
 USTRUCT(BlueprintType)
+struct UNREALVOXTA_API FVoxtaReplyChunkData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_MessageId;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_SenderId;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	int32 m_StartIndex = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	int32 m_EndIndex = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_Text;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_AudioUrl;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	bool m_IsNarration = false;
+};
+
+USTRUCT(BlueprintType)
+struct UNREALVOXTA_API FVoxtaActiveReplyData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_MessageId;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_SenderId;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FString m_AccumulatedText;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TArray<FVoxtaReplyChunkData> m_Chunks;
+
+	bool IsValid() const
+	{
+		return !m_MessageId.IsEmpty();
+	}
+
+	void Reset()
+	{
+		m_MessageId.Empty();
+		m_SenderId.Empty();
+		m_AccumulatedText.Empty();
+		m_Chunks.Empty();
+	}
+};
+
+USTRUCT(BlueprintType)
 struct UNREALVOXTA_API FVoxtaRuntimeData
 {
 	GENERATED_BODY()
@@ -92,6 +141,8 @@ struct UNREALVOXTA_API FVoxtaRuntimeData
 	TArray<FVoxtaServiceStatus> m_Services;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	FVoxtaActiveChatSession m_ActiveChatSession;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	FVoxtaActiveReplyData m_ActiveReply;
 
 	bool AreServicesRunning() const
 	{
@@ -133,5 +184,7 @@ struct UNREALVOXTA_API FVoxtaRuntimeData
 		m_Characters.Empty();
 		m_Services.Empty();
 		m_ServerVersion.Empty();
+		m_ActiveChatSession.Reset();
+		m_ActiveReply.Reset();
 	}
 };

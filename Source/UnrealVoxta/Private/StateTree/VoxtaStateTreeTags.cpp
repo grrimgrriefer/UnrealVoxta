@@ -11,6 +11,9 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Request_StopChat, "Voxta.Request.StopChat");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Notify_SocketConnected, "Voxta.Notify.SocketConnected");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Notify_StartedChat, "Voxta.Notify.StartedChat");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Notify_EndedChat, "Voxta.Notify.EndedChat");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Notify_ReplyStarted, "Voxta.Notify.ReplyStarted");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Notify_ReplyEnded, "Voxta.Notify.ReplyEnded");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Notify_ReplyCancelled, "Voxta.Notify.ReplyCancelled");
 
 // Signal meaning invoked from a statetree task itself
 UE_DEFINE_GAMEPLAY_TAG(TAG_Voxta_Signal_Authenticated, "Voxta.Signal.Authenticated");

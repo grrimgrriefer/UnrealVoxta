@@ -13,6 +13,9 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Request_StopChat);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Notify_SocketConnected);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Notify_StartedChat);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Notify_EndedChat);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Notify_ReplyStarted);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Notify_ReplyEnded);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Notify_ReplyCancelled);
 
 // Signal meaning invoked from a statetree task itself
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Voxta_Signal_Authenticated);

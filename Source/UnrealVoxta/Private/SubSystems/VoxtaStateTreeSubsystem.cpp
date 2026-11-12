@@ -131,6 +131,22 @@ FOnVoxtaUserMessageReceived& UVoxtaStateTreeSubsystem::OnUserMessageReceived()
 {
 	return m_userMessageReceivedDelegate;
 }
+FOnVoxtaReplyStarted& UVoxtaStateTreeSubsystem::OnReplyStarted()
+{
+	return m_replyStartedDelegate;
+}
+FOnVoxtaReplyChunkReceived& UVoxtaStateTreeSubsystem::OnReplyChunkReceived()
+{
+	return m_replyChunkReceivedDelegate;
+}
+FOnVoxtaReplyEnded& UVoxtaStateTreeSubsystem::OnReplyEnded()
+{
+	return m_replyEndedDelegate;
+}
+FOnVoxtaReplyCancelled& UVoxtaStateTreeSubsystem::OnReplyCancelled()
+{
+	return m_replyCancelledDelegate;
+}
 void UVoxtaStateTreeSubsystem::EnsureConnectionWithServer()
 {
 	if (m_currentStates.Contains(VoxtaClientState::Authenticated))
@@ -198,22 +214,22 @@ const FVoxtaCharacterData* UVoxtaStateTreeSubsystem::TryGetCharacterById(const F
 		return charData.m_Id.Equals(charId, ESearchCase::IgnoreCase);
 	});
 }
-
 const FVoxtaActiveChatSession& UVoxtaStateTreeSubsystem::GetActiveChatSession() const
 {
 	return m_runtimeData.m_ActiveChatSession;
 }
-
 const FString& UVoxtaStateTreeSubsystem::GetActiveCharacterId() const
 {
 	return m_runtimeData.m_ActiveChatSession.m_CharacterId;
 }
-
 bool UVoxtaStateTreeSubsystem::IsInOngoingConversation() const
 {
 	return m_runtimeData.m_ActiveChatSession.IsValid();
 }
-
+const FVoxtaActiveReplyData& UVoxtaStateTreeSubsystem::GetActiveReply() const
+{
+	return m_runtimeData.m_ActiveReply;
+}
 bool UVoxtaStateTreeSubsystem::TryStartChat(const FString& characterId, const FString& contextText)
 {
 	if (characterId.IsEmpty())
@@ -239,7 +255,6 @@ bool UVoxtaStateTreeSubsystem::TryStartChat(const FString& characterId, const FS
 
 	return TrySendFlowEvent(TAG_Voxta_Request_StartChat, true, FConstStructView::Make(payload));
 }
-
 void UVoxtaStateTreeSubsystem::StopChat()
 {
 	if (!IsInOngoingConversation())
@@ -250,7 +265,6 @@ void UVoxtaStateTreeSubsystem::StopChat()
 
 	TrySendFlowEvent(TAG_Voxta_Request_StopChat, false, FConstStructView());
 }
-
 bool UVoxtaStateTreeSubsystem::TrySendUserTextMessage(const FString& messageText)
 {
 	if (messageText.IsEmpty())
@@ -273,6 +287,7 @@ bool UVoxtaStateTreeSubsystem::TrySendUserTextMessage(const FString& messageText
 	return m_voxtaApiHandler->TrySendSendTextMessagePayload(m_runtimeData.m_ActiveChatSession.m_SessionId, messageText);
 }
 #pragma endregion
+
 
 bool UVoxtaStateTreeSubsystem::TryMarkNewStateActive(VoxtaClientState voxtaClientState)
 {
@@ -329,6 +344,34 @@ void UVoxtaStateTreeSubsystem::NotifyUserMessageReceived(const FString& sessionI
 	}
 
 	m_userMessageReceivedDelegate.Broadcast(FText::FromString(text));
+}
+void UVoxtaStateTreeSubsystem::NotifyReplyStarted(const FString& messageId, const FString& senderId)
+{
+	m_runtimeData.m_ActiveReply.Reset();
+	m_runtimeData.m_ActiveReply.m_MessageId = messageId;
+	m_runtimeData.m_ActiveReply.m_SenderId = senderId;
+
+	m_replyStartedDelegate.Broadcast(messageId, senderId);
+	TrySendFlowEvent(TAG_Voxta_Notify_ReplyStarted, false, FConstStructView());
+}
+void UVoxtaStateTreeSubsystem::NotifyReplyChunkReceived(const FVoxtaReplyChunkData& chunkData)
+{
+	m_runtimeData.m_ActiveReply.m_AccumulatedText += chunkData.m_Text;
+	m_runtimeData.m_ActiveReply.m_Chunks.Add(chunkData);
+
+	m_replyChunkReceivedDelegate.Broadcast(chunkData);
+}
+void UVoxtaStateTreeSubsystem::NotifyReplyEnded(const FString& messageId)
+{
+	m_replyEndedDelegate.Broadcast(messageId);
+	TrySendFlowEvent(TAG_Voxta_Notify_ReplyEnded, false, FConstStructView());
+}
+void UVoxtaStateTreeSubsystem::NotifyReplyCancelled(const FString& messageId, const FString& reason)
+{
+	m_runtimeData.m_ActiveReply.Reset();
+
+	m_replyCancelledDelegate.Broadcast(messageId, reason);
+	TrySendFlowEvent(TAG_Voxta_Notify_ReplyCancelled, false, FConstStructView());
 }
 void UVoxtaStateTreeSubsystem::SetRuntimeData(const FVoxtaRuntimeData& runtimeData)
 {

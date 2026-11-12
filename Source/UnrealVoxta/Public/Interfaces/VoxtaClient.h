@@ -7,7 +7,9 @@
 #include "VoxtaClient.generated.h"
 
 struct FVoxtaActiveChatSession;
+struct FVoxtaActiveReplyData;
 struct FVoxtaCharacterData;
+struct FVoxtaReplyChunkData;
 struct FVoxtaRuntimeData;
 struct FGameplayTag;
 struct FConstStructView;
@@ -38,6 +40,24 @@ DECLARE_MULTICAST_DELEGATE_OneParam(
 	FOnVoxtaUserMessageReceived,
 	const FText& /*messageText*/
 );
+DECLARE_MULTICAST_DELEGATE_TwoParams(
+	FOnVoxtaReplyStarted,
+	const FString& /*messageId*/,
+	const FString& /*senderId*/
+);
+DECLARE_MULTICAST_DELEGATE_OneParam(
+	FOnVoxtaReplyChunkReceived,
+	const FVoxtaReplyChunkData& /*chunkData*/
+);
+DECLARE_MULTICAST_DELEGATE_OneParam(
+	FOnVoxtaReplyEnded,
+	const FString& /*messageId*/
+);
+DECLARE_MULTICAST_DELEGATE_TwoParams(
+	FOnVoxtaReplyCancelled,
+	const FString& /*messageId*/,
+	const FString& /*reason*/
+);
 
 /**
  * Main subsystem for Voxta integration.
@@ -58,6 +78,10 @@ public:
 	virtual FOnVoxtaChatEnded& OnChatEnded() = 0;
 	virtual FOnVoxtaCharactersLoaded& OnCharactersLoaded() = 0;
 	virtual FOnVoxtaUserMessageReceived& OnUserMessageReceived() = 0;
+	virtual FOnVoxtaReplyStarted& OnReplyStarted() = 0;
+	virtual FOnVoxtaReplyChunkReceived& OnReplyChunkReceived() = 0;
+	virtual FOnVoxtaReplyEnded& OnReplyEnded() = 0;
+	virtual FOnVoxtaReplyCancelled& OnReplyCancelled() = 0;
 
 	// General purpose
 	virtual void EnsureConnectionWithServer() = 0;
@@ -75,6 +99,7 @@ public:
 	virtual const FVoxtaActiveChatSession& GetActiveChatSession() const = 0;
 	virtual const FString& GetActiveCharacterId() const = 0;
 	virtual bool IsInOngoingConversation() const = 0;
+	virtual const FVoxtaActiveReplyData& GetActiveReply() const = 0;
 
 	// Chat-session interactions
 	virtual bool TryStartChat(const FString& characterId, const FString& contextText = FString()) = 0;

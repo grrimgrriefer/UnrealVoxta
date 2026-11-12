@@ -1,3 +1,5 @@
+// Copyright(c) 2026 grrimgrriefer & DZnnah, see LICENSE for details.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -47,6 +49,10 @@ public:
 	virtual FOnVoxtaChatEnded& OnChatEnded() override;
 	virtual FOnVoxtaCharactersLoaded& OnCharactersLoaded() override;
 	virtual FOnVoxtaUserMessageReceived& OnUserMessageReceived() override;
+	virtual FOnVoxtaReplyStarted& OnReplyStarted() override;
+	virtual FOnVoxtaReplyChunkReceived& OnReplyChunkReceived() override;
+	virtual FOnVoxtaReplyEnded& OnReplyEnded() override;
+	virtual FOnVoxtaReplyCancelled& OnReplyCancelled() override;
 	virtual void EnsureConnectionWithServer() override;
 	virtual bool TrySendFlowEvent(FGameplayTag tag, bool hasPayload, const FConstStructView& payload) override;
 	virtual bool AreServicesRunning() const override;
@@ -58,6 +64,7 @@ public:
 	virtual const FVoxtaActiveChatSession& GetActiveChatSession() const override;
 	virtual const FString& GetActiveCharacterId() const override;
 	virtual bool IsInOngoingConversation() const override;
+	virtual const FVoxtaActiveReplyData& GetActiveReply() const override;
 	virtual bool TryStartChat(const FString& characterId, const FString& contextText = FString()) override;
 	virtual void StopChat() override;
 	virtual bool TrySendUserTextMessage(const FString& messageText) override;
@@ -72,6 +79,10 @@ public:
 	void NotifyChatStarted(const FString& sessionId, const FString& chatId, const FString& chatCharacterId);
 	void NotifyChatEnded();
 	void NotifyUserMessageReceived(const FString& sessionId, const FString& senderId, const FString& text);
+	void NotifyReplyStarted(const FString& messageId, const FString& senderId);
+	void NotifyReplyChunkReceived(const FVoxtaReplyChunkData& chunkData);
+	void NotifyReplyEnded(const FString& messageId);
+	void NotifyReplyCancelled(const FString& messageId, const FString& reason);
 	void SetRuntimeData(const FVoxtaRuntimeData& runtimeData);
 
 protected:
@@ -100,6 +111,10 @@ private:
 	FOnVoxtaChatEnded m_chatEndedDelegate;
 	FOnVoxtaCharactersLoaded m_charactersLoadedDelegate;
 	FOnVoxtaUserMessageReceived m_userMessageReceivedDelegate;
+	FOnVoxtaReplyStarted m_replyStartedDelegate;
+	FOnVoxtaReplyChunkReceived m_replyChunkReceivedDelegate;
+	FOnVoxtaReplyEnded m_replyEndedDelegate;
+	FOnVoxtaReplyCancelled m_replyCancelledDelegate;
 
 	StateTreeContextBinder m_contextBinder;
 	TSet<VoxtaClientState> m_currentStates;

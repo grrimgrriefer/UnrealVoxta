@@ -16,6 +16,10 @@ struct UNREALVOXTA_API FVoxtaConversationTaskInstanceData
 
 	FDelegateHandle m_ChatEndedDelegateHandle;
 	FDelegateHandle m_ChatUpdateDelegateHandle;
+	FDelegateHandle m_ReplyStartDelegateHandle;
+	FDelegateHandle m_ReplyChunkDelegateHandle;
+	FDelegateHandle m_ReplyEndDelegateHandle;
+	FDelegateHandle m_ReplyCancelledDelegateHandle;
 };
 
 /**
