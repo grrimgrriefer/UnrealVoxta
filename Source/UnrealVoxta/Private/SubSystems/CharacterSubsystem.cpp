@@ -55,16 +55,28 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			[this](const FVoxtaReplyChunkData& chunkData)
 			{
 				m_OnReplyChunkReceived.Broadcast(chunkData);
+
+				if (!chunkData.m_Text.IsEmpty())
+				{
+					FText speakerName = NSLOCTEXT("NPC", "DefaultSpeakerName", "NPC");
+					if (const FVoxtaCharacterData* charData = m_voxtaClient->TryGetCharacterById(chunkData.m_SenderId))
+					{
+						speakerName = FText::FromString(charData->m_Name);
+					}
+					m_OnTranscriptChunkAdded.Broadcast(speakerName, chunkData.m_MessageId, chunkData.m_Text);
+				}
 			});
 		m_replyEndedHandle = m_voxtaClient->OnReplyEnded().AddLambda(
 			[this](const FString& messageId)
 			{
 				m_OnReplyEnded.Broadcast(messageId);
+				m_OnTranscriptEntryFinalized.Broadcast(messageId);
 			});
 		m_replyCancelledHandle = m_voxtaClient->OnReplyCancelled().AddLambda(
 			[this](const FString& messageId, const FString& reason)
 			{
 				m_OnReplyCancelled.Broadcast(messageId, reason);
+				m_OnTranscriptEntryFinalized.Broadcast(messageId);
 			});
 	}
 }

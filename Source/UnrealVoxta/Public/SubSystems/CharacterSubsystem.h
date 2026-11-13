@@ -19,6 +19,8 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnTranscriptEntryAdded, const FText&, cons
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnReplyChunkReceived, const FVoxtaReplyChunkData&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnReplyEnded, const FString&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnReplyCancelled, const FString&, const FString&);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnTranscriptChunkAdded, const FText&, const FString&, const FString&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnTranscriptEntryFinalized, const FString&);
 
 /**
  * High-level subsystem for Voxta integration.
@@ -41,6 +43,8 @@ public:
 	FOnReplyChunkReceived m_OnReplyChunkReceived;
 	FOnReplyEnded m_OnReplyEnded;
 	FOnReplyCancelled m_OnReplyCancelled;
+	FOnTranscriptChunkAdded m_OnTranscriptChunkAdded;
+	FOnTranscriptEntryFinalized m_OnTranscriptEntryFinalized;
 
 	virtual bool ShouldCreateSubsystem(UObject* outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
