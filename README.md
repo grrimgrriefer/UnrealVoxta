@@ -29,12 +29,12 @@ stateDiagram-v2
 			state Authenticated {
 				Idle --> StartingChat : User or NPC initiated chat
 
-				state Voxta_Chatting {
-					Voxta_WaitingForUserResponse --> Voxta_StreamingReply : User message sent
-					Voxta_StreamingReply --> Voxta_WaitingForUserResponse : last chunk received & playback finished
-					Voxta_StreamingReply --> Voxta_WaitingForUserResponse : User interruption
-					Voxta_StreamingReply --> Voxta_StreamingReply : recieving chunks
-                }
+				state Chatting {
+					WaitingForUserResponse --> StreamingReply : User message sent
+					StreamingReply --> WaitingForUserResponse : last chunk received & playback finished
+					StreamingReply --> WaitingForUserResponse : User interruption
+					StreamingReply --> StreamingReply : recieving chunks
+				}
 				
 				StartingChat --> Chatting : Sever is ready for chat
 				Chatting --> Idle : User or NPC ended chat
