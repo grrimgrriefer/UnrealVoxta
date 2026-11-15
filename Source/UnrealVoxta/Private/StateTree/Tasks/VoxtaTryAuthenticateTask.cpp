@@ -24,11 +24,11 @@ struct FResponseContainer
 	}
 };
 
-const UStruct* FVoxtaTryAuthenticateTask::GetInstanceDataType() const
+
+const UScriptStruct* FVoxtaTryAuthenticateTask::GetInstanceDataType() const
 {
 	return FInstanceDataType::StaticStruct();
 }
-
 EStateTreeRunStatus FVoxtaTryAuthenticateTask::EnterState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const
 {
 	if (Super::EnterState(context, transitions) == EStateTreeRunStatus::Failed)
@@ -136,7 +136,6 @@ EStateTreeRunStatus FVoxtaTryAuthenticateTask::EnterState(FStateTreeExecutionCon
 
 	return EStateTreeRunStatus::Running;
 }
-
 void FVoxtaTryAuthenticateTask::ExitState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const
 {
 	FInstanceDataType& instanceData = context.GetInstanceData(*this);

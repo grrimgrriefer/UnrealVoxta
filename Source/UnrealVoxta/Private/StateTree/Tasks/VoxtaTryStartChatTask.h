@@ -42,7 +42,7 @@ struct UNREALVOXTA_API FVoxtaTryStartChatTask : public FVoxtaBaseTask
 public:
 	using FInstanceDataType = FVoxtaTryStartChatTaskInstanceData;
 
-	virtual const UStruct* GetInstanceDataType() const override;
+	virtual const UScriptStruct* GetInstanceDataType() const override;
 	virtual EStateTreeRunStatus EnterState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const override;
 	virtual void ExitState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const override;
 

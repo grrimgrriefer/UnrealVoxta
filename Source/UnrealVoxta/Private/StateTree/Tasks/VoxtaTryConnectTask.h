@@ -42,7 +42,7 @@ struct UNREALVOXTA_API FVoxtaTryConnectTask : public FVoxtaBaseTask
 public:
 	using FInstanceDataType = FVoxtaConnectTaskInstanceData;
 
-	virtual const UStruct* GetInstanceDataType() const override;
+	virtual const UScriptStruct* GetInstanceDataType() const override;
 	virtual EStateTreeRunStatus EnterState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const override;
 
 protected:

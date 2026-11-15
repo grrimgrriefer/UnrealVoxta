@@ -6,7 +6,7 @@
 #include "RawAPI/VoxtaApiHandler.h"
 #include "SubSystems/VoxtaStateTreeSubsystem.h"
 
-const UStruct* FVoxtaTryConnectTask::GetInstanceDataType() const
+const UScriptStruct* FVoxtaTryConnectTask::GetInstanceDataType() const
 {
 	return FInstanceDataType::StaticStruct();
 }

@@ -7,7 +7,7 @@
 #include "RawAPI/VoxtaPayloads.h"
 #include "SubSystems/VoxtaStateTreeSubsystem.h"
 
-const UStruct* FVoxtaTryStartChatTask::GetInstanceDataType() const
+const UScriptStruct* FVoxtaTryStartChatTask::GetInstanceDataType() const
 {
 	return FInstanceDataType::StaticStruct();
 }
