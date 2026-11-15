@@ -11,7 +11,7 @@
 
 FVoxtaBaseTask::FVoxtaBaseTask()
 {
-	bShouldCallTick = true;
+	bShouldCallTick = false;
 	bShouldCallTickOnlyOnEvents = true;
 }
 bool FVoxtaBaseTask::Link(FStateTreeLinker& linker)
