@@ -28,7 +28,6 @@ struct UNREALVOXTA_API FVoxtaConversationCharacterTaskInstanceData
 	FDelegateHandle m_ReplyChunkDelegateHandle;
 	FDelegateHandle m_ReplyEndDelegateHandle;
 	FDelegateHandle m_ReplyCancelledDelegateHandle;
-	FDelegateHandle m_SpeechPlaybackCompleteDelegateHandle;
 
 	FString m_PendingPlaybackCompleteMessageId;
 };

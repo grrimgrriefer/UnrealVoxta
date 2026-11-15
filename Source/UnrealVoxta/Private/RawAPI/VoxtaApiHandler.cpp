@@ -37,7 +37,6 @@ void UVoxtaApiHandler::Initialize()
 	RegisterResponseRoute<FVoxtaPayload_ChatClosedResponse>(TEXT("chatClosed"));
 	RegisterResponseRoute<FVoxtaPayload_SpeechRecognitionResponse>(TEXT("speechRecognitionPartial"));
 	RegisterResponseRoute<FVoxtaPayload_SpeechRecognitionResponse>(TEXT("speechRecognitionEnd"));
-	RegisterResponseRoute<FVoxtaPayload_SpeechPlaybackCompleteResponse>(TEXT("speechPlaybackComplete"));
 }
 void UVoxtaApiHandler::EstablishConnection(const FString& ipv4Address, int port) const
 {
@@ -126,7 +125,7 @@ void UVoxtaApiHandler::OnMessageReceived(const TSharedPtr<FJsonObject>& jsonObje
 
 	if (const TFunction<void(const TSharedPtr<FJsonObject>&)>* route = m_responseRoutes.Find(action))
 	{
-		UE_LOGFMT(LogVoxta, Verbose, "[{0}] Calling response handler for action {1} ...", StaticClass()->GetName(), action);
+		UE_LOGFMT(LogVoxta, Log, "[{0}] Calling response handler for action {1} ...", StaticClass()->GetName(), action);
 		(*route)(jsonObject);
 	}
 	else
@@ -163,7 +162,7 @@ void UVoxtaApiHandler::RegisterResponseRoute(const FString& actionName)
 		T response;
 		if (FJsonObjectConverter::JsonObjectToUStruct(jsonObject.ToSharedRef(), &response))
 		{
-			UE_LOGFMT(LogVoxta, Verbose, "[{0}] Broadcasting response...", StaticClass()->GetName());
+			UE_LOGFMT(LogVoxta, Log, "[{0}] Broadcasting response...", StaticClass()->GetName());
 			BroadcastResponse<T>(response);
 		}
 		else
@@ -184,7 +183,7 @@ void UVoxtaApiHandler::BroadcastResponse(const T& response)
 		return;
 	}
 
-	UE_LOGFMT(LogVoxta, Verbose, "[{0}] Dispatching response...", StaticClass()->GetName());
+	UE_LOGFMT(LogVoxta, Log, "[{0}] Dispatching response...", StaticClass()->GetName());
 	StaticCastSharedPtr<TVoxtaResponseDispatcher<T>>(*dispatcher)->m_Delegate.Broadcast(response);
 }
 template <typename T>

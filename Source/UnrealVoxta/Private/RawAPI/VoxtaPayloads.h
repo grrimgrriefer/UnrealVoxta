@@ -516,14 +516,3 @@ struct FVoxtaPayload_SpeechRecognitionResponse : public FVoxtaPayload_BaseRespon
 	UPROPERTY()
 	FString text;
 };
-
-USTRUCT()
-struct FVoxtaPayload_SpeechPlaybackCompleteResponse : public FVoxtaPayload_BaseResponse
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	FString messageId;
-	UPROPERTY()
-	FString sessionId;
-};

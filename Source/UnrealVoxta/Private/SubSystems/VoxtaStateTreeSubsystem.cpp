@@ -176,15 +176,11 @@ bool UVoxtaStateTreeSubsystem::TrySendFlowEvent(const FGameplayTag tag, bool has
 
 	if (m_isRunning && world && !world->IsPreparingMapChange() && IsValid(m_stateTreeAsset))
 	{
-		FStateTreeExecutionContext context(*this, *m_stateTreeAsset, m_instanceData);
-		if (m_contextBinder.SetContextRequirements(context, m_stateTreeAsset, this))
-		{
-			UE_LOGFMT(LogVoxta, Verbose, "[{0}] Sending event {1}", StaticClass()->GetName(), tag.ToString());
-			hasPayload
-				? context.SendEvent(tag, payload)
-				: context.SendEvent(tag);
-			return true;
-		}
+		UE_LOGFMT(LogVoxta, Log, "[{0}] Sending event {1}", StaticClass()->GetName(), tag.ToString());
+		hasPayload
+			? m_instanceData.GetMutableEventQueue().SendEvent(this, tag, payload)
+			: m_instanceData.GetMutableEventQueue().SendEvent(this, tag);
+		return true;
 	}
 	return false;
 }
@@ -260,7 +256,7 @@ void UVoxtaStateTreeSubsystem::StopChat()
 {
 	if (!IsInOngoingConversation())
 	{
-		UE_LOGFMT(LogVoxta, Verbose, "[{0}] StopChat ignored: no active conversation session.", StaticClass()->GetName());
+		UE_LOGFMT(LogVoxta, Log, "[{0}] StopChat ignored: no active conversation session.", StaticClass()->GetName());
 		return;
 	}
 
@@ -314,14 +310,14 @@ bool UVoxtaStateTreeSubsystem::TryNotifySpeechPlaybackComplete(const FString& me
 
 bool UVoxtaStateTreeSubsystem::TryMarkNewStateActive(VoxtaClientState voxtaClientState)
 {
-	UE_LOGFMT(LogVoxta, Verbose, "[{0}] TryMarkNewStateActive: {1}", StaticClass()->GetName(), UEnum::GetValueAsString(voxtaClientState));
+	UE_LOGFMT(LogVoxta, Log, "[{0}] TryMarkNewStateActive: {1}", StaticClass()->GetName(), UEnum::GetValueAsString(voxtaClientState));
 	bool alreadyActive = false;
 	m_currentStates.Emplace(voxtaClientState, &alreadyActive);
 	return !alreadyActive;
 }
 bool UVoxtaStateTreeSubsystem::TryMarkStateInactive(VoxtaClientState voxtaClientState)
 {
-	UE_LOGFMT(LogVoxta, Verbose, "[{0}] TryMarkStateInactive: {1}", StaticClass()->GetName(), UEnum::GetValueAsString(voxtaClientState));
+	UE_LOGFMT(LogVoxta, Log, "[{0}] TryMarkStateInactive: {1}", StaticClass()->GetName(), UEnum::GetValueAsString(voxtaClientState));
 	return m_currentStates.Remove(voxtaClientState) > 0;
 }
 bool UVoxtaStateTreeSubsystem::TryBindContextData(UObject* data)

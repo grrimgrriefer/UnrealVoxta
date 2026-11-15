@@ -25,7 +25,7 @@ bool FVoxtaBaseTask::Link(FStateTreeLinker& linker)
 }
 EStateTreeRunStatus FVoxtaBaseTask::EnterState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const
 {
-	UE_LOGFMT(LogVoxta, Verbose, "[{0}] ++ Entered state {1}.", StaticStruct()->GetName(), UEnum::GetValueAsString(GetStateForTask(context)));
+	UE_LOGFMT(LogVoxta, Log, "[{0}] ++ Entered state {1}.", StaticStruct()->GetName(), UEnum::GetValueAsString(GetStateForTask(context)));
 
 	UVoxtaStateTreeSubsystem* subsystem = context.GetExternalDataPtr(m_VoxtaStateTreeSubsystemHandle);
 	ensureAlways(subsystem);
@@ -35,13 +35,13 @@ EStateTreeRunStatus FVoxtaBaseTask::EnterState(FStateTreeExecutionContext& conte
 }
 void FVoxtaBaseTask::ExitState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const
 {
-	UVoxtaStateTreeSubsystem* subsystem = context.GetExternalDataPtr(m_VoxtaStateTreeSubsystemHandle);
+	UVoxtaStateTreeSubsystem* subsystem = Cast<UVoxtaStateTreeSubsystem>(context.GetOwner());
 	ensureAlways(subsystem);
 	if (IsValid(subsystem))
 	{
 		subsystem->TryMarkStateInactive(GetStateForTask(context));
 	}
-	UE_LOGFMT(LogVoxta, Verbose, "[{0}] -- Exited state {1}.", StaticStruct()->GetName(), UEnum::GetValueAsString(GetStateForTask(context)));
+	UE_LOGFMT(LogVoxta, Log, "[{0}] -- Exited state {1}.", StaticStruct()->GetName(), UEnum::GetValueAsString(GetStateForTask(context)));
 }
 EStateTreeRunStatus FVoxtaBaseTask::Tick(FStateTreeExecutionContext& context, const float deltaTime) const
 {

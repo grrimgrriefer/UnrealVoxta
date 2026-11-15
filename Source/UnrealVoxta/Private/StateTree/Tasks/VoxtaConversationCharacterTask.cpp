@@ -41,7 +41,7 @@ EStateTreeRunStatus FVoxtaConversationCharacterTask::EnterState(FStateTreeExecut
 
 			if (UVoxtaStateTreeSubsystem* subsystem = Cast<UVoxtaStateTreeSubsystem>(strongContext.GetOwner().Get()))
 			{
-				UE_LOGFMT(LogVoxta, Verbose, "[{0}] Reply start received for message {1} from {2}.",
+				UE_LOGFMT(LogVoxta, Log, "[{0}] Reply start received for message {1} from {2}.",
 					StaticStruct()->GetName(),
 					response.messageId,
 					response.senderId);
@@ -61,7 +61,7 @@ EStateTreeRunStatus FVoxtaConversationCharacterTask::EnterState(FStateTreeExecut
 
 			if (UVoxtaStateTreeSubsystem* subsystem = Cast<UVoxtaStateTreeSubsystem>(strongContext.GetOwner().Get()))
 			{
-				UE_LOGFMT(LogVoxta, Verbose, "[{0}] Reply chunk [{1}..{2}] for message {3}: \"{4}\" (Audio: {5})",
+				UE_LOGFMT(LogVoxta, Log, "[{0}] Reply chunk [{1}..{2}] for message {3}: \"{4}\" (Audio: {5})",
 					StaticStruct()->GetName(),
 					response.startIndex,
 					response.endIndex,
@@ -93,7 +93,7 @@ EStateTreeRunStatus FVoxtaConversationCharacterTask::EnterState(FStateTreeExecut
 
 			if (UVoxtaStateTreeSubsystem* subsystem = Cast<UVoxtaStateTreeSubsystem>(strongContext.GetOwner().Get()))
 			{
-				UE_LOGFMT(LogVoxta, Verbose, "[{0}] Reply end received for message {1}.",
+				UE_LOGFMT(LogVoxta, Log, "[{0}] Reply end received for message {1}.",
 					StaticStruct()->GetName(),
 					response.messageId);
 				subsystem->NotifyReplyEnded(response.messageId);
@@ -118,35 +118,6 @@ EStateTreeRunStatus FVoxtaConversationCharacterTask::EnterState(FStateTreeExecut
 				subsystem->NotifyReplyCancelled(response.messageId, response.reason);
 			}
 		});
-
-	instanceData.m_SpeechPlaybackCompleteDelegateHandle =
-		voxtaApiHandler->OnResponse<FVoxtaPayload_SpeechPlaybackCompleteResponse>().AddLambda(
-			[weakContext = context.MakeWeakExecutionContext()](
-				const FVoxtaPayload_SpeechPlaybackCompleteResponse& response)
-			{
-				const FStateTreeStrongExecutionContext strongContext = weakContext.MakeStrongExecutionContext();
-				if (!strongContext.IsValid())
-				{
-					return;
-				}
-
-				if (UVoxtaStateTreeSubsystem* subsystem = Cast<UVoxtaStateTreeSubsystem>(strongContext.GetOwner().Get()))
-				{
-					if (!subsystem->GetActiveChatSession().m_SessionId.Equals(response.sessionId, ESearchCase::IgnoreCase))
-					{
-						UE_LOGFMT(LogVoxta, Warning, "[{0}] Ignoring speechPlaybackComplete echo for session {1}; active session is {2}.",
-							StaticStruct()->GetName(),
-							response.sessionId,
-							subsystem->GetActiveChatSession().m_SessionId);
-						return;
-					}
-
-					UE_LOGFMT(LogVoxta, Verbose, "[{0}] Speech playback complete echo received for message {1}.",
-						StaticStruct()->GetName(),
-						response.messageId);
-					subsystem->NotifySpeechPlaybackCompleted(response.messageId);
-				}
-			});
 
 	return EStateTreeRunStatus::Running;
 }
@@ -181,18 +152,11 @@ void FVoxtaConversationCharacterTask::ExitState(FStateTreeExecutionContext& cont
 			);
 			instanceData.m_ReplyCancelledDelegateHandle.Reset();
 		}
-		if (instanceData.m_SpeechPlaybackCompleteDelegateHandle.IsValid())
-		{
-			voxtaApiHandler->OnResponse<FVoxtaPayload_SpeechPlaybackCompleteResponse>().Remove(
-				instanceData.m_SpeechPlaybackCompleteDelegateHandle
-			);
-			instanceData.m_SpeechPlaybackCompleteDelegateHandle.Reset();
-		}
 	}
 }
 EStateTreeRunStatus FVoxtaConversationCharacterTask::Tick(FStateTreeExecutionContext& context, const float deltaTime) const
 {
-	const UVoxtaStateTreeSubsystem* subsystem = context.GetExternalDataPtr(m_VoxtaStateTreeSubsystemHandle);
+	UVoxtaStateTreeSubsystem* subsystem = context.GetExternalDataPtr(m_VoxtaStateTreeSubsystemHandle);
 	const UVoxtaApiHandler* voxtaApiHandler = context.GetExternalDataPtr(m_VoxtaApiHandlerHandle);
 
 	if (!subsystem || !voxtaApiHandler)
@@ -234,6 +198,7 @@ EStateTreeRunStatus FVoxtaConversationCharacterTask::Tick(FStateTreeExecutionCon
 					sessionId,
 					instanceData.m_PendingPlaybackCompleteMessageId
 				);
+				context.SendEvent(TAG_Voxta_Notify_PlaybackCompleted);
 			}
 			instanceData.m_PendingPlaybackCompleteMessageId.Empty();
 		}
