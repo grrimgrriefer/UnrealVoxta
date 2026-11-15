@@ -37,6 +37,7 @@ void UVoxtaApiHandler::Initialize()
 	RegisterResponseRoute<FVoxtaPayload_ChatClosedResponse>(TEXT("chatClosed"));
 	RegisterResponseRoute<FVoxtaPayload_SpeechRecognitionResponse>(TEXT("speechRecognitionPartial"));
 	RegisterResponseRoute<FVoxtaPayload_SpeechRecognitionResponse>(TEXT("speechRecognitionEnd"));
+	RegisterResponseRoute<FVoxtaPayload_SpeechPlaybackCompleteResponse>(TEXT("speechPlaybackComplete"));
 }
 void UVoxtaApiHandler::EstablishConnection(const FString& ipv4Address, int port) const
 {
@@ -80,6 +81,13 @@ bool UVoxtaApiHandler::TrySendSendTextMessagePayload(const FString& sessionId, c
 	requestPayload.sessionId = sessionId;
 	requestPayload.text = text;
 	return TrySendPayloadInternal(requestPayload, TEXT("FVoxtaSendTextMessageRequest"));
+}
+bool UVoxtaApiHandler::TrySendSpeechPlaybackCompletePayload(const FString& sessionId, const FString& messageId) const
+{
+	FVoxtaPayload_SpeechPlaybackCompleteRequest requestPayload;
+	requestPayload.sessionId = sessionId;
+	requestPayload.messageId = messageId;
+	return TrySendPayloadInternal(requestPayload, TEXT("FVoxtaSpeechPlaybackCompleteRequest"));
 }
 template <typename T>
 TMulticastDelegate<void(const T&)>& UVoxtaApiHandler::OnResponse()

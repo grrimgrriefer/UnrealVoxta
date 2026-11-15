@@ -105,4 +105,5 @@ public:
 	virtual bool TryStartChat(const FString& characterId, const FString& contextText = FString()) = 0;
 	virtual void StopChat() = 0;
 	virtual bool TrySendUserTextMessage(const FString& messageText) = 0;
+	virtual bool TryNotifySpeechPlaybackComplete(const FString& messageId) = 0;
 };

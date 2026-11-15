@@ -68,6 +68,7 @@ public:
 	virtual bool TryStartChat(const FString& characterId, const FString& contextText = FString()) override;
 	virtual void StopChat() override;
 	virtual bool TrySendUserTextMessage(const FString& messageText) override;
+	virtual bool TryNotifySpeechPlaybackComplete(const FString& messageId) override;
 #pragma endregion
 
 	bool TryMarkNewStateActive(VoxtaClientState voxtaClientState);
@@ -83,6 +84,7 @@ public:
 	void NotifyReplyChunkReceived(const FVoxtaReplyChunkData& chunkData);
 	void NotifyReplyEnded(const FString& messageId);
 	void NotifyReplyCancelled(const FString& messageId, const FString& reason);
+	void NotifySpeechPlaybackCompleted(const FString& messageId);
 	void SetRuntimeData(const FVoxtaRuntimeData& runtimeData);
 
 protected:

@@ -154,9 +154,9 @@ struct FVoxtaPayload_ChatStartedResponse_Services
 
 	UPROPERTY()
 	FVoxtaPayload_ChatStartedResponse_Services_Entry textGen;
-	UPROPERTY()
+	UPROPERTY(meta=(Optional))
 	FVoxtaPayload_ChatStartedResponse_Services_Entry speechToText;
-	UPROPERTY()
+	UPROPERTY(meta=(Optional))
 	FVoxtaPayload_ChatStartedResponse_Services_Entry textToSpeech;
 };
 
@@ -272,25 +272,6 @@ struct FVoxtaPayload_SendTextMessageRequest
 	bool doReply = true;
 	UPROPERTY()
 	bool doCharacterActionInference = false;
-};
-
-USTRUCT()
-struct FVoxtaPayload_SpeechPlaybackStartRequest
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	FName action = TEXT("speechPlaybackStart");
-	UPROPERTY()
-	FString sessionId;
-	UPROPERTY()
-	FString messageId;
-	UPROPERTY()
-	int32 startIndex = 0;
-	UPROPERTY()
-	int32 endIndex = 0;
-	UPROPERTY()
-	FString duration;
 };
 
 USTRUCT()
@@ -534,4 +515,15 @@ struct FVoxtaPayload_SpeechRecognitionResponse : public FVoxtaPayload_BaseRespon
 
 	UPROPERTY()
 	FString text;
+};
+
+USTRUCT()
+struct FVoxtaPayload_SpeechPlaybackCompleteResponse : public FVoxtaPayload_BaseResponse
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString messageId;
+	UPROPERTY()
+	FString sessionId;
 };

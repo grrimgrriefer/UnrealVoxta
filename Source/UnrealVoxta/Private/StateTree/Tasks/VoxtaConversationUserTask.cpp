@@ -58,3 +58,34 @@ void FVoxtaConversationUserTask::ExitState(FStateTreeExecutionContext& context, 
 		instanceData.m_ChatUpdateDelegateHandle.Reset();
 	}
 }
+EStateTreeRunStatus FVoxtaConversationUserTask::Tick(FStateTreeExecutionContext& context, const float deltaTime) const
+{
+	const UVoxtaStateTreeSubsystem* subsystem = context.GetExternalDataPtr(m_VoxtaStateTreeSubsystemHandle);
+	const UVoxtaApiHandler* voxtaApiHandler = context.GetExternalDataPtr(m_VoxtaApiHandlerHandle);
+
+	if (!subsystem || !voxtaApiHandler)
+	{
+		return EStateTreeRunStatus::Running;
+	}
+
+	context.ForEachEvent([subsystem, voxtaApiHandler](const FStateTreeSharedEvent& sharedEvent)
+	{
+		if (!sharedEvent.IsValid() || sharedEvent->Tag != TAG_Voxta_Request_SendUserMessage)
+		{
+			return EStateTreeLoopEvents::Next;
+		}
+
+		if (const FVoxtaSendUserMessagePayload* payload = sharedEvent->Payload.GetPtr<FVoxtaSendUserMessagePayload>())
+		{
+			const FString& sessionId = subsystem->GetActiveChatSession().m_SessionId;
+			if (!sessionId.IsEmpty() && !payload->m_MessageText.IsEmpty())
+			{
+				voxtaApiHandler->TrySendSendTextMessagePayload(sessionId, payload->m_MessageText);
+			}
+		}
+
+		return EStateTreeLoopEvents::Consume;
+	});
+
+	return EStateTreeRunStatus::Running;
+}

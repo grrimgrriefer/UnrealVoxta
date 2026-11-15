@@ -44,6 +44,7 @@ public:
 	bool TrySendStartChatPayload(const FString& characterId, const FString& chatContext) const;
 	bool TrySendStopChatPayload(const FString& sessionId) const;
 	bool TrySendSendTextMessagePayload(const FString& sessionId, const FString& text) const;
+	bool TrySendSpeechPlaybackCompletePayload(const FString& sessionId, const FString& messageId) const;
 
 	template <typename T>
 	TMulticastDelegate<void(const T&)>& OnResponse();

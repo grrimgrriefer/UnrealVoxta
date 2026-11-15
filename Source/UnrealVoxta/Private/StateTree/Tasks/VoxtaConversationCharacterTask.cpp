@@ -119,6 +119,35 @@ EStateTreeRunStatus FVoxtaConversationCharacterTask::EnterState(FStateTreeExecut
 			}
 		});
 
+	instanceData.m_SpeechPlaybackCompleteDelegateHandle =
+		voxtaApiHandler->OnResponse<FVoxtaPayload_SpeechPlaybackCompleteResponse>().AddLambda(
+			[weakContext = context.MakeWeakExecutionContext()](
+				const FVoxtaPayload_SpeechPlaybackCompleteResponse& response)
+			{
+				const FStateTreeStrongExecutionContext strongContext = weakContext.MakeStrongExecutionContext();
+				if (!strongContext.IsValid())
+				{
+					return;
+				}
+
+				if (UVoxtaStateTreeSubsystem* subsystem = Cast<UVoxtaStateTreeSubsystem>(strongContext.GetOwner().Get()))
+				{
+					if (!subsystem->GetActiveChatSession().m_SessionId.Equals(response.sessionId, ESearchCase::IgnoreCase))
+					{
+						UE_LOGFMT(LogVoxta, Warning, "[{0}] Ignoring speechPlaybackComplete echo for session {1}; active session is {2}.",
+							StaticStruct()->GetName(),
+							response.sessionId,
+							subsystem->GetActiveChatSession().m_SessionId);
+						return;
+					}
+
+					UE_LOGFMT(LogVoxta, Verbose, "[{0}] Speech playback complete echo received for message {1}.",
+						StaticStruct()->GetName(),
+						response.messageId);
+					subsystem->NotifySpeechPlaybackCompleted(response.messageId);
+				}
+			});
+
 	return EStateTreeRunStatus::Running;
 }
 void FVoxtaConversationCharacterTask::ExitState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const
@@ -152,5 +181,63 @@ void FVoxtaConversationCharacterTask::ExitState(FStateTreeExecutionContext& cont
 			);
 			instanceData.m_ReplyCancelledDelegateHandle.Reset();
 		}
+		if (instanceData.m_SpeechPlaybackCompleteDelegateHandle.IsValid())
+		{
+			voxtaApiHandler->OnResponse<FVoxtaPayload_SpeechPlaybackCompleteResponse>().Remove(
+				instanceData.m_SpeechPlaybackCompleteDelegateHandle
+			);
+			instanceData.m_SpeechPlaybackCompleteDelegateHandle.Reset();
+		}
 	}
+}
+EStateTreeRunStatus FVoxtaConversationCharacterTask::Tick(FStateTreeExecutionContext& context, const float deltaTime) const
+{
+	const UVoxtaStateTreeSubsystem* subsystem = context.GetExternalDataPtr(m_VoxtaStateTreeSubsystemHandle);
+	const UVoxtaApiHandler* voxtaApiHandler = context.GetExternalDataPtr(m_VoxtaApiHandlerHandle);
+
+	if (!subsystem || !voxtaApiHandler)
+	{
+		return EStateTreeRunStatus::Running;
+	}
+
+	FInstanceDataType& instanceData = context.GetInstanceData(*this);
+
+	context.ForEachEvent([&instanceData](const FStateTreeSharedEvent& sharedEvent)
+	{
+		if (!sharedEvent.IsValid() || sharedEvent->Tag != TAG_Voxta_Request_MarkPlaybackCompleted)
+		{
+			return EStateTreeLoopEvents::Next;
+		}
+
+		if (const FVoxtaCompletePlaybackPayload* payload = sharedEvent->Payload.GetPtr<FVoxtaCompletePlaybackPayload>())
+		{
+			instanceData.m_PendingPlaybackCompleteMessageId = payload->m_MessageId;
+		}
+
+		return EStateTreeLoopEvents::Consume;
+	});
+
+	if (!instanceData.m_PendingPlaybackCompleteMessageId.IsEmpty())
+	{
+		const FVoxtaActiveReplyData& activeReply = subsystem->GetActiveReply();
+		if (!activeReply.IsValid() ||
+			!activeReply.m_MessageId.Equals(instanceData.m_PendingPlaybackCompleteMessageId, ESearchCase::IgnoreCase))
+		{
+			instanceData.m_PendingPlaybackCompleteMessageId.Empty();
+		}
+		else if (activeReply.m_HasReplyEnded)
+		{
+			const FString& sessionId = subsystem->GetActiveChatSession().m_SessionId;
+			if (!sessionId.IsEmpty())
+			{
+				voxtaApiHandler->TrySendSpeechPlaybackCompletePayload(
+					sessionId,
+					instanceData.m_PendingPlaybackCompleteMessageId
+				);
+			}
+			instanceData.m_PendingPlaybackCompleteMessageId.Empty();
+		}
+	}
+
+	return EStateTreeRunStatus::Running;
 }

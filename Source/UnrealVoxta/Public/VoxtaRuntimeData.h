@@ -111,6 +111,8 @@ struct UNREALVOXTA_API FVoxtaActiveReplyData
 	FString m_AccumulatedText;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TArray<FVoxtaReplyChunkData> m_Chunks;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	bool m_HasReplyEnded = false;
 
 	bool IsValid() const
 	{
@@ -123,6 +125,7 @@ struct UNREALVOXTA_API FVoxtaActiveReplyData
 		m_SenderId.Empty();
 		m_AccumulatedText.Empty();
 		m_Chunks.Empty();
+		m_HasReplyEnded = false;
 	}
 };
 

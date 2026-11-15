@@ -12,6 +12,7 @@
 FVoxtaBaseTask::FVoxtaBaseTask()
 {
 	bShouldCallTick = true;
+	bShouldCallTickOnlyOnEvents = true;
 }
 bool FVoxtaBaseTask::Link(FStateTreeLinker& linker)
 {
@@ -41,6 +42,10 @@ void FVoxtaBaseTask::ExitState(FStateTreeExecutionContext& context, const FState
 		subsystem->TryMarkStateInactive(GetStateForTask(context));
 	}
 	UE_LOGFMT(LogVoxta, Verbose, "[{0}] -- Exited state {1}.", StaticStruct()->GetName(), UEnum::GetValueAsString(GetStateForTask(context)));
+}
+EStateTreeRunStatus FVoxtaBaseTask::Tick(FStateTreeExecutionContext& context, const float deltaTime) const
+{
+	return EStateTreeRunStatus::Running;
 }
 VoxtaClientState FVoxtaBaseTask::GetStateForTask(FStateTreeExecutionContext& context) const
 {

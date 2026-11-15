@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "VoxtaBaseTask.h"
+#include "VoxtaClientState.h"
 #include "VoxtaConversationCharacterTask.generated.h"
 
 class UVoxtaApiHandler;
@@ -27,6 +28,7 @@ struct UNREALVOXTA_API FVoxtaConversationCharacterTaskInstanceData
 	FDelegateHandle m_ReplyChunkDelegateHandle;
 	FDelegateHandle m_ReplyEndDelegateHandle;
 	FDelegateHandle m_ReplyCancelledDelegateHandle;
+	FDelegateHandle m_SpeechPlaybackCompleteDelegateHandle;
 
 	FString m_PendingPlaybackCompleteMessageId;
 };
@@ -42,11 +44,11 @@ struct UNREALVOXTA_API FVoxtaConversationCharacterTask : public FVoxtaBaseTask
 public:
 	using FInstanceDataType = FVoxtaConversationCharacterTaskInstanceData;
 
-	FVoxtaConversationCharacterTask();
-
 	virtual const UScriptStruct* GetInstanceDataType() const override;
 	virtual EStateTreeRunStatus EnterState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const override;
 	virtual void ExitState(FStateTreeExecutionContext& context, const FStateTreeTransitionResult& transitions) const override;
+	// Note: tick only gets called with events on the statetree queue!
+	virtual EStateTreeRunStatus Tick(FStateTreeExecutionContext& context, const float deltaTime) const override;
 
 protected:
 	virtual VoxtaClientState GetStateForTask(FStateTreeExecutionContext& context) const override { return VoxtaClientState::InConversation; }

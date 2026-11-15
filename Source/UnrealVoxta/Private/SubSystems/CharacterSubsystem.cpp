@@ -235,6 +235,16 @@ void UCharacterSubsystem::SubmitMessageFromPlayer(const FText& messageText) cons
 
 	m_voxtaClient->TrySendUserTextMessage(messageText.ToString());
 }
+void UCharacterSubsystem::NotifyPlaybackComplete(const FString& messageId) const
+{
+	ensureAlways(m_voxtaClient.IsValid());
+	if (!m_voxtaClient.IsValid() || messageId.IsEmpty())
+	{
+		return;
+	}
+
+	m_voxtaClient->TryNotifySpeechPlaybackComplete(messageId);
+}
 const FVoxtaActiveReplyData* UCharacterSubsystem::GetActiveReply() const
 {
 	return m_voxtaClient.IsValid() ? &m_voxtaClient->GetActiveReply() : nullptr;

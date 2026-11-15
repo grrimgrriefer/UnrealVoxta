@@ -12,6 +12,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
+#include "StateTree/Tasks/VoxtaConversationCharacterTask.h"
 #include "StateTree/Tasks/VoxtaTryConnectTask.h"
 #include "StateTree/Tasks/VoxtaTryStartChatTask.h"
 
@@ -278,13 +279,35 @@ bool UVoxtaStateTreeSubsystem::TrySendUserTextMessage(const FString& messageText
 		return false;
 	}
 
-	ensureAlways(m_voxtaApiHandler);
-	if (!m_voxtaApiHandler)
+	FVoxtaSendUserMessagePayload payload;
+	payload.m_MessageText = messageText;
+	return TrySendFlowEvent(TAG_Voxta_Request_SendUserMessage, true, FConstStructView::Make(payload));
+}
+bool UVoxtaStateTreeSubsystem::TryNotifySpeechPlaybackComplete(const FString& messageId)
+{
+	if (messageId.IsEmpty())
 	{
 		return false;
 	}
 
-	return m_voxtaApiHandler->TrySendSendTextMessagePayload(m_runtimeData.m_ActiveChatSession.m_SessionId, messageText);
+	if (!IsInOngoingConversation())
+	{
+		UE_LOGFMT(LogVoxta, Warning, "[{0}] Cannot complete playback: no active conversation session.", StaticClass()->GetName());
+		return false;
+	}
+
+	if (!m_runtimeData.m_ActiveReply.m_MessageId.Equals(messageId, ESearchCase::IgnoreCase))
+	{
+		UE_LOGFMT(LogVoxta, Warning, "[{0}] Ignoring playback complete for {1}; active reply is {2}.",
+			StaticClass()->GetName(),
+			messageId,
+			m_runtimeData.m_ActiveReply.m_MessageId);
+		return false;
+	}
+
+	FVoxtaCompletePlaybackPayload payload;
+	payload.m_MessageId = messageId;
+	return TrySendFlowEvent(TAG_Voxta_Request_MarkPlaybackCompleted, true, FConstStructView::Make(payload));
 }
 #pragma endregion
 
@@ -363,6 +386,10 @@ void UVoxtaStateTreeSubsystem::NotifyReplyChunkReceived(const FVoxtaReplyChunkDa
 }
 void UVoxtaStateTreeSubsystem::NotifyReplyEnded(const FString& messageId)
 {
+	if (m_runtimeData.m_ActiveReply.m_MessageId.Equals(messageId, ESearchCase::IgnoreCase))
+	{
+		m_runtimeData.m_ActiveReply.m_HasReplyEnded = true;
+	}
 	m_replyEndedDelegate.Broadcast(messageId);
 	TrySendFlowEvent(TAG_Voxta_Notify_ReplyEnded, false, FConstStructView());
 }
@@ -372,6 +399,14 @@ void UVoxtaStateTreeSubsystem::NotifyReplyCancelled(const FString& messageId, co
 
 	m_replyCancelledDelegate.Broadcast(messageId, reason);
 	TrySendFlowEvent(TAG_Voxta_Notify_ReplyCancelled, false, FConstStructView());
+}
+void UVoxtaStateTreeSubsystem::NotifySpeechPlaybackCompleted(const FString& messageId)
+{
+	if (m_runtimeData.m_ActiveReply.m_MessageId.Equals(messageId, ESearchCase::IgnoreCase))
+	{
+		m_runtimeData.m_ActiveReply.Reset();
+	}
+	TrySendFlowEvent(TAG_Voxta_Notify_PlaybackCompleted, false, FConstStructView());
 }
 void UVoxtaStateTreeSubsystem::SetRuntimeData(const FVoxtaRuntimeData& runtimeData)
 {

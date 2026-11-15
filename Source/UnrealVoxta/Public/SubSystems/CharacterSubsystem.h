@@ -60,6 +60,7 @@ public:
 	bool TryStartConversation(APawn* npc);
 	void StopConversation() const;
 	void SubmitMessageFromPlayer(const FText& messageText) const;
+	void NotifyPlaybackComplete(const FString& messageId) const;
 	const FVoxtaActiveReplyData* GetActiveReply() const;
 
 	// APawn related utility
