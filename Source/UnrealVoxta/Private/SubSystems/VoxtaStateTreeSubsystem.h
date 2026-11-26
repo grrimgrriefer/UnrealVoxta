@@ -8,7 +8,6 @@
 #include "StateTreeExecutionContext.h"
 #include "VoxtaRuntimeData.h"
 #include "VoxtaUserConfiguration.h"
-#include "StateTree/StateTreeContextBinder.h"
 #include "Interfaces/VoxtaClient.h"
 #include "VoxtaStateTreeSubsystem.generated.h"
 
@@ -73,8 +72,6 @@ public:
 
 	bool TryMarkNewStateActive(VoxtaClientState voxtaClientState);
 	bool TryMarkStateInactive(VoxtaClientState voxtaClientState);
-	bool TryBindContextData(UObject* data);
-	bool TryUnbindContextData(UObject* data);
 
 	void NotifyChatLoadingProgress(const FString& sessionId, const FText& text, float progress);
 	void NotifyChatStarted(const FString& sessionId, const FString& chatId, const FString& chatCharacterId);
@@ -98,6 +95,15 @@ private:
 	void OnVoxtaServicesUpdated(const FVoxtaPayload_ModuleRuntimeInstancesResponse& response);
 	void OnGameModePostLoginEvent(AGameModeBase* gameMode, APlayerController* newPlayer);
 
+	void StartStateTree();
+	void StopStateTree();
+	bool SetContextRequirements(FStateTreeExecutionContext& context) const;
+	bool CollectExternalData(
+		const FStateTreeExecutionContext& context,
+		const UStateTree* stateTree,
+		TArrayView<const FStateTreeExternalDataDesc> externalDataDescs,
+		TArrayView<FStateTreeDataView> outDataViews) const;
+
 	UPROPERTY()
 	FStateTreeInstanceData m_instanceData;
 	UPROPERTY()
@@ -118,7 +124,6 @@ private:
 	FOnVoxtaReplyEnded m_replyEndedDelegate;
 	FOnVoxtaReplyCancelled m_replyCancelledDelegate;
 
-	StateTreeContextBinder m_contextBinder;
 	TSet<VoxtaClientState> m_currentStates;
 	FVoxtaRuntimeData m_runtimeData;
 };

@@ -48,16 +48,7 @@ void UVoxtaStateTreeSubsystem::Deinitialize()
 		m_voxtaApiHandler->OnResponse<FVoxtaPayload_ModuleRuntimeInstancesResponse>().RemoveAll(this);
 	}
 
-	if (m_isRunning && IsValid(m_stateTreeAsset))
-	{
-		FStateTreeExecutionContext context(*this, *m_stateTreeAsset, m_instanceData);
-		if (m_contextBinder.SetContextRequirements(context, m_stateTreeAsset, this))
-		{
-			context.Stop();
-		}
-		m_isRunning = false;
-		UE_LOGFMT(LogVoxta, Log, "[{0}] {1}: StateTree stopped.", StaticClass()->GetName(), GetNameSafe(this));
-	}
+	StopStateTree();
 	Super::Deinitialize();
 }
 #pragma endregion
@@ -78,11 +69,10 @@ void UVoxtaStateTreeSubsystem::Tick(const float deltaTime)
 		return;
 	}
 
-	ensure(IsValid(m_stateTreeAsset));
 	if (m_isRunning && IsValid(m_stateTreeAsset))
 	{
 		FStateTreeExecutionContext context(*this, *m_stateTreeAsset, m_instanceData);
-		if (m_contextBinder.SetContextRequirements(context, m_stateTreeAsset, this))
+		if (SetContextRequirements(context))
 		{
 			context.Tick(deltaTime);
 		}
@@ -320,14 +310,6 @@ bool UVoxtaStateTreeSubsystem::TryMarkStateInactive(VoxtaClientState voxtaClient
 	UE_LOGFMT(LogVoxta, Log, "[{0}] TryMarkStateInactive: {1}", StaticClass()->GetName(), UEnum::GetValueAsString(voxtaClientState));
 	return m_currentStates.Remove(voxtaClientState) > 0;
 }
-bool UVoxtaStateTreeSubsystem::TryBindContextData(UObject* data)
-{
-	return m_contextBinder.TryBindContextData(data);
-}
-bool UVoxtaStateTreeSubsystem::TryUnbindContextData(UObject* data)
-{
-	return m_contextBinder.TryUnbindContextData(data);
-}
 void UVoxtaStateTreeSubsystem::NotifyChatLoadingProgress(const FString& sessionId, const FText& text, float progress)
 {
 	// TODO: validate the session to the current chat
@@ -442,26 +424,81 @@ void UVoxtaStateTreeSubsystem::OnVoxtaServicesUpdated(const FVoxtaPayload_Module
 }
 void UVoxtaStateTreeSubsystem::OnGameModePostLoginEvent(AGameModeBase* gameMode, APlayerController* newPlayer)
 {
-	if (m_isRunning)
+	StartStateTree();
+}
+void UVoxtaStateTreeSubsystem::StartStateTree()
+{
+	if (m_isRunning || !IsValid(m_stateTreeAsset))
 	{
 		return;
 	}
 
-	ensureAlways(IsValid(m_stateTreeAsset));
-	if (!IsValid(m_stateTreeAsset))
-	{
-		return;
-	}
-
-	TryBindContextData(this);
-	TryBindContextData(m_voxtaApiHandler);
 	FStateTreeExecutionContext context(*this, *m_stateTreeAsset, m_instanceData);
-	if (m_contextBinder.SetContextRequirements(context, m_stateTreeAsset, this))
+	if (SetContextRequirements(context))
 	{
 		if (context.Start() == EStateTreeRunStatus::Running)
 		{
 			m_isRunning = true;
-			UE_LOGFMT(LogVoxta, Log, "[{0}] {1}: StateTree started.", StaticClass()->GetName(), GetNameSafe(this));
+			UE_LOGFMT(LogVoxta, Log, "[{0}] Voxta StateTree started.", StaticClass()->GetName());
 		}
 	}
+}
+void UVoxtaStateTreeSubsystem::StopStateTree()
+{
+	if (!m_isRunning || !IsValid(m_stateTreeAsset))
+	{
+		return;
+	}
+
+	FStateTreeExecutionContext context(*this, *m_stateTreeAsset, m_instanceData);
+	if (SetContextRequirements(context))
+	{
+		context.Stop();
+	}
+	m_isRunning = false;
+	UE_LOGFMT(LogVoxta, Log, "[{0}] Voxta StateTree stopped.", StaticClass()->GetName());
+}
+bool UVoxtaStateTreeSubsystem::SetContextRequirements(FStateTreeExecutionContext& context) const
+{
+	if (!context.IsValid() || !m_stateTreeAsset)
+	{
+		return false;
+	}
+
+	context.SetContextDataByName(
+		UVoxtaStateTreeSchema::VOXTA_API_HANDLER_NAME,
+		FStateTreeDataView(UVoxtaApiHandler::StaticClass(), m_voxtaApiHandler)
+	);
+
+	context.SetContextDataByName(
+		UVoxtaStateTreeSchema::VOXTA_STATE_TREE_SUBSYSTEM_NAME,
+		FStateTreeDataView(StaticClass(), const_cast<UVoxtaStateTreeSubsystem*>(this))
+	);
+
+	context.SetCollectExternalDataCallback(
+		FOnCollectStateTreeExternalData::CreateUObject(this, &UVoxtaStateTreeSubsystem::CollectExternalData)
+	);
+
+	return context.AreContextDataViewsValid();
+}
+bool UVoxtaStateTreeSubsystem::CollectExternalData(
+	const FStateTreeExecutionContext& context,
+	const UStateTree* stateTree,
+	TArrayView<const FStateTreeExternalDataDesc> externalDataDescs,
+	TArrayView<FStateTreeDataView> outDataViews) const
+{
+	for (int32 i = 0; i < externalDataDescs.Num(); ++i)
+	{
+		const FStateTreeExternalDataDesc& desc = externalDataDescs[i];
+
+		if (desc.Struct == UVoxtaApiHandler::StaticClass())
+		{
+			outDataViews[i] = FStateTreeDataView(UVoxtaApiHandler::StaticClass(), m_voxtaApiHandler);
+		}
+		else if (desc.Struct == StaticClass())
+		{
+			outDataViews[i] = FStateTreeDataView(StaticClass(), const_cast<UVoxtaStateTreeSubsystem*>(this));
+		}
+	}
+	return true;
 }
