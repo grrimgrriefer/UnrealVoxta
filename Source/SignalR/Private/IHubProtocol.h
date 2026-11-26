@@ -28,6 +28,8 @@
 #include "MessageType.h"
 #include "SignalRValue.h"
 
+class FJsonValue;
+
 /**
  * Base message structure for SignalR hub communication.
  * All specific message types derive from this base structure.
@@ -52,8 +54,8 @@ public:
 struct FBaseInvocationMessage : FHubMessage
 {
 protected:
-	FBaseInvocationMessage(const FString& InInvocationId, ESignalRMessageType InMessageType) : FHubMessage(InMessageType),
-		InvocationId(InInvocationId)
+	FBaseInvocationMessage(FString InInvocationId, ESignalRMessageType InMessageType) : FHubMessage(InMessageType),
+		InvocationId(MoveTemp(InInvocationId))
 	{}
 
 public:
@@ -66,22 +68,23 @@ public:
  */
 struct FInvocationMessage : FBaseInvocationMessage
 {
-	FInvocationMessage(const FString& InInvocationId, const FString& InTarget, const TArray<FSignalRValue>& InArgs, const TArray<FString>& InStreamIds = TArray<FString>()) :
-		FBaseInvocationMessage(InInvocationId, ESignalRMessageType::Invocation),
-		Target(InTarget),
-		Arguments(InArgs),
-		StreamIds(InStreamIds)
-	{}
-
-	FInvocationMessage(FString&& InInvocationId, FString&& InTarget, TArray<FSignalRValue>&& InArgs, TArray<FString>&& InStreamIds = TArray<FString>()) :
+	FInvocationMessage(FString InInvocationId, FString InTarget, TArray<FSignalRValue> InArgs, TArray<FString> InStreamIds = TArray<FString>()) :
 		FBaseInvocationMessage(MoveTemp(InInvocationId), ESignalRMessageType::Invocation),
 		Target(MoveTemp(InTarget)),
 		Arguments(MoveTemp(InArgs)),
 		StreamIds(MoveTemp(InStreamIds))
 	{}
 
+	FInvocationMessage(FString InInvocationId, FString InTarget, TArray<TSharedPtr<FJsonValue>> InJsonArgs, TArray<FString> InStreamIds = TArray<FString>()) :
+		FBaseInvocationMessage(MoveTemp(InInvocationId), ESignalRMessageType::Invocation),
+		Target(MoveTemp(InTarget)),
+		JsonArguments(MoveTemp(InJsonArgs)),
+		StreamIds(MoveTemp(InStreamIds))
+	{}
+
 	FString Target;
 	TArray<FSignalRValue> Arguments;
+	TArray<TSharedPtr<FJsonValue>> JsonArguments;
 	TArray<FString> StreamIds;
 };
 

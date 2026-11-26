@@ -29,6 +29,45 @@
 #include "Misc/Base64.h"
 #include "SignalRModule.h"
 
+FSignalRValue FJsonHubProtocol::DeserializeValue(const TSharedPtr<FJsonValue>& InValue)
+{
+	switch (InValue->Type)
+	{
+	case EJson::Boolean:
+		return FSignalRValue(InValue->AsBool());
+	case EJson::Number:
+		return FSignalRValue(InValue->AsNumber());
+	case EJson::String:
+		return FSignalRValue(InValue->AsString());
+	case EJson::Array:
+		{
+			TArray<FSignalRValue> OutValues;
+			for (const TSharedPtr<FJsonValue>& Val : InValue->AsArray())
+			{
+				OutValues.Add(DeserializeValue(Val));
+			}
+			return FSignalRValue(MoveTemp(OutValues));
+		}
+	case EJson::Object:
+		{
+			TMap<FString, FSignalRValue> OutValues;
+			for (const auto& Pair : InValue->AsObject()->Values)
+			{
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+				OutValues.Add(*Pair.Key, DeserializeValue(Pair.Value));
+#else
+				OutValues.Add(Pair.Key, DeserializeValue(Pair.Value));
+#endif
+			}
+			return FSignalRValue(MoveTemp(OutValues));
+		}
+	case EJson::Null:
+		return FSignalRValue(nullptr);
+	default:
+		UE_LOG(LogSignalR, Error, TEXT("Unknown FJsonValue type deserialising as null"));
+		return FSignalRValue(nullptr);
+	}
+}
 FName FJsonHubProtocol::Name() const
 {
     static const FName NAME_Json(TEXT("json"));
@@ -270,37 +309,28 @@ TSharedPtr<FHubMessage> FJsonHubProtocol::ParseMessage(const FString& MessagePay
             {
             case ESignalRMessageType::Invocation:
             {
-                if (!Obj->HasTypedField<EJson::String>(TEXT("target")))
-                {
-                    UE_LOG(LogSignalR, Error, TEXT("Field 'target' not found in invocation message %s"), *MessagePayload);
-                    return nullptr;
-                }
-                else if (!Obj->HasTypedField<EJson::Array>(TEXT("arguments")))
-                {
-                    UE_LOG(LogSignalR, Error, TEXT("Field 'arguments' not found in invocation message %s"), *MessagePayload);
-                    return nullptr;
-                }
+            	if (!Obj->HasTypedField<EJson::String>(TEXT("target")))
+            	{
+            		UE_LOG(LogSignalR, Error, TEXT("Field 'target' not found in invocation message %s"), *MessagePayload);
+            		return nullptr;
+            	}
+            	else if (!Obj->HasTypedField<EJson::Array>(TEXT("arguments")))
+            	{
+            		UE_LOG(LogSignalR, Error, TEXT("Field 'arguments' not found in invocation message %s"), *MessagePayload);
+            		return nullptr;
+            	}
 
-                FString Target = Obj->GetStringField(TEXT("target"));
+            	FString Target = Obj->GetStringField(TEXT("target"));
+            	TArray<TSharedPtr<FJsonValue>> JsonArguments = Obj->GetArrayField(TEXT("arguments"));
 
-                TArray<TSharedPtr<FJsonValue>> JsonArguments = Obj->GetArrayField(TEXT("arguments"));
-                TArray<FSignalRValue> Arguments;
-                for (const auto& JsonArgument : JsonArguments)
-                {
-                    Arguments.Add(DeserializeValue(JsonArgument));
-                }
+            	FString InvocationId;
+            	if (Obj->HasTypedField<EJson::String>(TEXT("invocationId")))
+            	{
+            		InvocationId = Obj->GetStringField(TEXT("invocationId"));
+            	}
 
-                FString InvocationId;
-                if (Obj->HasTypedField<EJson::String>(TEXT("invocationId")))
-                {
-                    InvocationId = Obj->GetStringField(TEXT("invocationId"));
-                }
-
-                Message = MakeShared<FInvocationMessage>(InvocationId, Target, Arguments);
-
-                // TODO: Stream Ids
-
-                break;
+            	Message = MakeShared<FInvocationMessage>(InvocationId, Target, MoveTemp(JsonArguments));
+            	break;
             }
             case ESignalRMessageType::Completion:
             {
@@ -360,7 +390,7 @@ TSharedPtr<FHubMessage> FJsonHubProtocol::ParseMessage(const FString& MessagePay
                 break;
             }
             default:
-                UE_LOG(LogSignalR, Warning, TEXT("Received unknown message type: %d in message: %s"), 
+                UE_LOG(LogSignalR, Warning, TEXT("Received unknown message type: %d in message: %s"),
                     static_cast<int>(Obj->GetNumberField(TEXT("type"))), *MessagePayload);
                 break;
             }

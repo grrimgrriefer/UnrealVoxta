@@ -21,9 +21,10 @@ void UVoxtaSocketHandler::EstablishConnection(const FString& ipv4Address, int po
 	m_hub->OnConnected().AddUObject(this, &UVoxtaSocketHandler::OnConnected);
 	m_hub->OnConnectionError().AddUObject(this, &UVoxtaSocketHandler::OnConnectionError);
 	m_hub->OnClosed().AddUObject(this, &UVoxtaSocketHandler::OnClosed);
-	m_hub->On(RECEIVE_MESSAGE_EVENT_NAME).BindUObject(this, &UVoxtaSocketHandler::OnReceivedMessage);
+	m_hub->OnJson(RECEIVE_MESSAGE_EVENT_NAME).BindUObject(this, &UVoxtaSocketHandler::OnReceivedJsonMessage);
 	m_hub->Start();
 }
+
 void UVoxtaSocketHandler::Disconnect() const
 {
 	if (m_hub.IsValid())
@@ -31,165 +32,66 @@ void UVoxtaSocketHandler::Disconnect() const
 		m_hub->OnConnected().RemoveAll(this);
 		m_hub->OnConnectionError().RemoveAll(this);
 		m_hub->OnClosed().RemoveAll(this);
-		m_hub->On(RECEIVE_MESSAGE_EVENT_NAME).Unbind();
+		m_hub->OnJson(RECEIVE_MESSAGE_EVENT_NAME).Unbind();
 
 		m_hub->Stop();
 	}
 }
+
 bool UVoxtaSocketHandler::TrySendPayload(const FJsonObject* payload) const
 {
 	ensureAlways(m_hub.IsValid());
-	if (m_hub.IsValid())
+	if (!m_hub.IsValid() || !payload)
 	{
-		m_hub->Invoke(SEND_MESSAGE_EVENT_NAME, JsonObjectToSignalRValue(payload));
-		return true;
+		return false;
 	}
-	return false;
+
+	TSharedRef<FJsonObject> formattedPayload = MakeShared<FJsonObject>();
+	if (const TSharedPtr<FJsonValue> actionValue = payload->TryGetField(TEXT("action")))
+	{
+		formattedPayload->SetField(TEXT("$type"), actionValue);
+	}
+	else if (const TSharedPtr<FJsonValue> typeValue = payload->TryGetField(TEXT("$type")))
+	{
+		formattedPayload->SetField(TEXT("$type"), typeValue);
+	}
+
+	for (const auto& pair : payload->Values)
+	{
+		if (pair.Key != TEXT("action") && pair.Key != TEXT("$type"))
+		{
+			formattedPayload->SetField(pair.Key, pair.Value);
+		}
+	}
+
+	m_hub->SendJson(SEND_MESSAGE_EVENT_NAME, formattedPayload);
+	return true;
 }
+
 void UVoxtaSocketHandler::OnConnected()
 {
 	UE_LOGFMT(LogVoxta, Log, "[{0}] Socket connected", StaticClass()->GetName());
 	m_OnSocketConnected.Broadcast();
 }
+
 void UVoxtaSocketHandler::OnConnectionError(const FString& error)
 {
 	UE_LOGFMT(LogVoxta, Error, "[{0}] Socket connection error: {1}", StaticClass()->GetName(), error);
 	m_OnSocketConnectionError.Broadcast(error);
 }
+
 void UVoxtaSocketHandler::OnClosed()
 {
 	m_OnSocketClosed.Broadcast();
 }
-void UVoxtaSocketHandler::OnReceivedMessage(const TArray<FSignalRValue>& payload)
+
+void UVoxtaSocketHandler::OnReceivedJsonMessage(const TArray<TSharedPtr<FJsonValue>>& payload)
 {
-	if (payload.IsEmpty() || payload[0].GetType() != FSignalRValue::EValueType::Object)
+	if (payload.IsEmpty() || payload[0]->Type != EJson::Object)
 	{
 		UE_LOGFMT(LogVoxta, Error, "[{0}] Received invalid message from server.", StaticClass()->GetName());
 		return;
 	}
-	const TSharedPtr<FJsonObject> jsonObject = SignalRValueToJsonObject(payload[0]);
-	if (jsonObject.IsValid())
-	{
-		m_OnSocketMessageReceived.Broadcast(jsonObject);
-	}
-	else
-	{
-		UE_LOGFMT(LogVoxta, Error, "[{0}] Failed to convert VoxtaServer message to jsonobjectr.", StaticClass()->GetName());
-	}
+
+	m_OnSocketMessageReceived.Broadcast(payload[0]->AsObject());
 }
-FSignalRValue UVoxtaSocketHandler::JsonValueToSignalRValue(const FJsonValue* jsonValue) const
-{
-	if (jsonValue == nullptr)
-	{
-		return FSignalRValue(nullptr);
-	}
-
-	switch (jsonValue->Type)
-	{
-		case EJson::Boolean:
-			return FSignalRValue(jsonValue->AsBool());
-		case EJson::Number:
-			return FSignalRValue(jsonValue->AsNumber());
-		case EJson::String:
-			return FSignalRValue(jsonValue->AsString());
-		case EJson::Array:
-			{
-				TArray<FSignalRValue> array;
-				for (const TSharedPtr<FJsonValue>& item : jsonValue->AsArray())
-				{
-					array.Add(JsonValueToSignalRValue(item.Get()));
-				}
-				return FSignalRValue(MoveTemp(array));
-			}
-		case EJson::Object:
-			{
-				TMap<FString, FSignalRValue> map;
-				for (const auto& pair : jsonValue->AsObject()->Values)
-				{
-					map.Add(FString(pair.Key), JsonValueToSignalRValue(pair.Value.Get()));
-				}
-				return FSignalRValue(MoveTemp(map));
-			}
-		default:
-			return FSignalRValue(nullptr);
-	}
-}
-FSignalRValue UVoxtaSocketHandler::JsonObjectToSignalRValue(const FJsonObject* jsonObject) const
-{
-	if (jsonObject == nullptr)
-	{
-		return FSignalRValue(nullptr);
-	}
-
-	TMap<FString, FSignalRValue> map;
-
-	// Ensure that $type is the first one, because the server demands it to be first
-	if (const TSharedPtr<FJsonValue> actionValue = jsonObject->TryGetField(TEXT("action")))
-	{
-		map.Add(TEXT("$type"), JsonValueToSignalRValue(actionValue.Get()));
-	}
-	else if (const TSharedPtr<FJsonValue> typeValue = jsonObject->TryGetField(TEXT("$type")))
-	{
-		map.Add(TEXT("$type"), JsonValueToSignalRValue(typeValue.Get()));
-	}
-
-	for (const auto& pair : jsonObject->Values)
-	{
-		if (pair.Key != TEXT("action") && pair.Key != TEXT("$type"))
-		{
-			map.Add(FString(pair.Key), JsonValueToSignalRValue(pair.Value.Get()));
-		}
-	}
-	return FSignalRValue(MoveTemp(map));
-}
-TSharedPtr<FJsonValue> UVoxtaSocketHandler::SignalRValueToJsonValue(const FSignalRValue& value) const
-{
-	switch (value.GetType())
-	{
-		case FSignalRValue::EValueType::Null:
-			return MakeShared<FJsonValueNull>();
-		case FSignalRValue::EValueType::Boolean:
-			return MakeShared<FJsonValueBoolean>(value.AsBool());
-		case FSignalRValue::EValueType::Number:
-			return MakeShared<FJsonValueNumber>(value.AsNumber());
-		case FSignalRValue::EValueType::String:
-			return MakeShared<FJsonValueString>(value.AsString());
-		case FSignalRValue::EValueType::Array:
-			{
-				TArray<TSharedPtr<FJsonValue>> jsonArray;
-				for (const FSignalRValue& item : value.AsArray())
-				{
-					jsonArray.Add(SignalRValueToJsonValue(item));
-				}
-				return MakeShared<FJsonValueArray>(MoveTemp(jsonArray));
-			}
-		case FSignalRValue::EValueType::Object:
-			{
-				TSharedRef<FJsonObject> jsonObject = MakeShared<FJsonObject>();
-				for (const auto& pair : value.AsObject())
-				{
-					jsonObject->SetField(pair.Key, SignalRValueToJsonValue(pair.Value));
-				}
-				return MakeShared<FJsonValueObject>(jsonObject);
-			}
-		case FSignalRValue::EValueType::Binary:
-		default:
-			return MakeShared<FJsonValueNull>();
-	}
-}
-
-TSharedPtr<FJsonObject> UVoxtaSocketHandler::SignalRValueToJsonObject(const FSignalRValue& value) const
-{
-	if (!value.IsObject())
-	{
-		return nullptr;
-	}
-
-	TSharedRef<FJsonObject> jsonObject = MakeShared<FJsonObject>();
-	for (const auto& pair : value.AsObject())
-	{
-		jsonObject->SetField(pair.Key, SignalRValueToJsonValue(pair.Value));
-	}
-	return jsonObject;
-}
-

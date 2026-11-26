@@ -6,13 +6,9 @@
 #include "UObject/Object.h"
 #include "VoxtaSocketHandler.generated.h"
 
-class FJsonValue;
 class FJsonObject;
-class FSignalRValue;
-class AGameModeBase;
+class FJsonValue;
 class IHubConnection;
-class APlayerController;
-struct FGameplayTag;
 
 DECLARE_MULTICAST_DELEGATE(FOnVoxtaSocketConnected);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnVoxtaSocketConnectionError, const FString&);
@@ -22,6 +18,7 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FOnVoxtaMessageReceived, const TSharedPtr<FJ
 /**
  * Owns the low-level socket.
  * Is controlled by the Tasks in the StateTree of the VoxtaSubsystem.
+ * Passes raw JSON messages between the SignalR hub and VoxtaApiHandler.
  */
 UCLASS()
 class UVoxtaSocketHandler : public UObject
@@ -45,12 +42,7 @@ private:
 	void OnConnected();
 	void OnConnectionError(const FString& error);
 	void OnClosed();
-	void OnReceivedMessage(const TArray<FSignalRValue>& payload);
-
-	FSignalRValue JsonValueToSignalRValue(const FJsonValue* jsonValue) const;
-	FSignalRValue JsonObjectToSignalRValue(const FJsonObject* jsonObject) const;
-	TSharedPtr<FJsonValue> SignalRValueToJsonValue(const FSignalRValue& value) const;
-	TSharedPtr<FJsonObject> SignalRValueToJsonObject(const FSignalRValue& value) const;
+	void OnReceivedJsonMessage(const TArray<TSharedPtr<FJsonValue>>& payload);
 
 	TSharedPtr<IHubConnection> m_hub;
 };

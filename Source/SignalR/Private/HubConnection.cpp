@@ -55,7 +55,7 @@ FHubConnection::~FHubConnection()
 		Connection->OnMessage().RemoveAll(this);
 		Connection->OnConnectionError().RemoveAll(this);
 		Connection->OnClosed().RemoveAll(this);
-		
+
 		if (Connection->IsConnected())
 		{
 			SendCloseMessage();
@@ -110,7 +110,7 @@ IHubConnection::FOnMethodInvocation& FHubConnection::On(const FString& InEventNa
 		}
 
 		return InvocationHandlers.Add(InEventName);
-	}	
+	}
 }
 
 IHubConnection::FOnMethodCompletion& FHubConnection::Invoke(const FString& InEventName, const TArray<FSignalRValue>& InArguments)
@@ -123,6 +123,55 @@ IHubConnection::FOnMethodCompletion& FHubConnection::Invoke(const FString& InEve
 void FHubConnection::Send(const FString& InEventName, const TArray<FSignalRValue>& InArguments)
 {
 	InvokeHubMethod(InEventName, InArguments, NAME_None);
+}
+
+IHubConnection::FOnJsonMethodInvocation& FHubConnection::OnJson(const FString& InEventName)
+{
+	static FOnJsonMethodInvocation BadDelegate;
+
+	if (StringUtils::IsEmptyOrWhitespace(InEventName))
+	{
+		UE_LOG(LogSignalR, Error, TEXT("EventName cannot be empty."));
+		return BadDelegate;
+	}
+
+	{
+		FScopeLock lock(&InvocationHandlersGuard);
+
+		if (JsonInvocationHandlers.Contains(InEventName))
+		{
+			UE_LOG(LogSignalR, Error, TEXT("A JSON action for this event has already been registered: %s"), *InEventName);
+			return BadDelegate;
+		}
+
+		return JsonInvocationHandlers.Add(InEventName);
+	}
+}
+
+void FHubConnection::SendJson(const FString& InEventName, const TSharedPtr<FJsonObject>& InPayload)
+{
+	TSharedRef<FJsonObject> InvocationObj = MakeShared<FJsonObject>();
+	InvocationObj->SetNumberField(TEXT("type"), static_cast<int32>(ESignalRMessageType::Invocation));
+	InvocationObj->SetStringField(TEXT("target"), InEventName);
+
+	TArray<TSharedPtr<FJsonValue>> Arguments;
+	Arguments.Add(MakeShared<FJsonValueObject>(InPayload));
+	InvocationObj->SetArrayField(TEXT("arguments"), Arguments);
+
+	FString MessageStr;
+	TSharedRef<TJsonWriter<>> JsonWriter = TJsonWriterFactory<>::Create(&MessageStr);
+	if (FJsonSerializer::Serialize(InvocationObj, JsonWriter))
+	{
+		MessageStr += FJsonHubProtocol::RecordSeparator;
+		if (bHandshakeReceived)
+		{
+			Connection->Send(MessageStr);
+		}
+		else
+		{
+			WaitingCalls.Add(MessageStr);
+		}
+	}
 }
 
 void FHubConnection::Tick(float DeltaTime)
@@ -197,8 +246,19 @@ void FHubConnection::ProcessMessage(const FString& InMessageStr)
 				const FString& MethodName = InvocationMessage->Target;
 				{
 					FScopeLock lock(&InvocationHandlersGuard);
-					if (InvocationHandlers.Contains(MethodName))
+					if (JsonInvocationHandlers.Contains(MethodName))
 					{
+						JsonInvocationHandlers[MethodName].ExecuteIfBound(InvocationMessage->JsonArguments);
+					}
+					else if (InvocationHandlers.Contains(MethodName))
+					{
+						if (InvocationMessage->Arguments.IsEmpty() && !InvocationMessage->JsonArguments.IsEmpty())
+						{
+							for (const auto& JsonArg : InvocationMessage->JsonArguments)
+							{
+								InvocationMessage->Arguments.Add(FJsonHubProtocol::DeserializeValue(JsonArg));
+							}
+						}
 						InvocationHandlers[MethodName].ExecuteIfBound(InvocationMessage->Arguments);
 					}
 				}
@@ -227,7 +287,7 @@ void FHubConnection::ProcessMessage(const FString& InMessageStr)
 					CallbackManager.InvokeCallback(InvocationId, CompletionMessage->Error, false);
 				}
 				else
-				{					
+				{
 					if (!CallbackManager.InvokeCallback(InvocationId, CompletionMessage->Result, true))
 					{
 						UE_LOG(LogSignalR, Warning, TEXT("No callback found for id: %s"), *InvocationId.ToString());

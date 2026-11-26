@@ -27,6 +27,9 @@
 #include "CoreMinimal.h"
 #include "SignalRValue.h"
 
+class FJsonObject;
+class FJsonValue;
+
 /**
  * Represents the result of a SignalR method invocation, containing either a value or error information.
  */
@@ -216,6 +219,10 @@ public:
 		static_assert(TAnd<TIsConstructible<FSignalRValue, ArgTypes>...>::Value, "Invalid argument type passed to IHubConnection::Send");
 		Send(EventName, TArray<FSignalRValue> { MoveTemp(Arguments)... });
 	}
+
+	DECLARE_DELEGATE_OneParam(FOnJsonMethodInvocation, const TArray<TSharedPtr<FJsonValue>>&);
+	virtual FOnJsonMethodInvocation& OnJson(const FString& EventName) = 0;
+	virtual void SendJson(const FString& EventName, const TSharedPtr<FJsonObject>& InPayload) = 0;
 
 protected:
 	virtual ~IHubConnection() = default;

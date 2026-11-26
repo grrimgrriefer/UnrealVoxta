@@ -124,6 +124,9 @@ public:
 	 * @param InArguments The arguments to pass to the hub method.
 	 */
 	virtual void Send(const FString& InEventName, const TArray<FSignalRValue>& InArguments = TArray<FSignalRValue>()) override;
+
+	virtual FOnJsonMethodInvocation& OnJson(const FString& EventName) override;
+	virtual void SendJson(const FString& InEventName, const TSharedPtr<FJsonObject>& InPayload) override;
 #pragma endregion IHubConnection overrides
 
 #pragma region FTickableGameObject overrides
@@ -211,6 +214,7 @@ private:
 	TSharedPtr<IHubProtocol> HubProtocol;
 	TSharedPtr<FConnection> Connection;
 	TMap<FString, FOnMethodInvocation> InvocationHandlers;
+	TMap<FString, FOnJsonMethodInvocation> JsonInvocationHandlers;
 	FCriticalSection InvocationHandlersGuard;
 	FCallbackManager CallbackManager;
 

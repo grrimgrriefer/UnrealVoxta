@@ -39,6 +39,8 @@ public:
      */
     static constexpr TCHAR RecordSeparator = TEXT('\x1e');
 
+	static FSignalRValue DeserializeValue(const TSharedPtr<FJsonValue>& InValue);
+
     /**
      * Virtual destructor for the JSON hub protocol.
      */
@@ -46,32 +48,32 @@ public:
 
     /**
      * Gets the name of this hub protocol.
-     * 
+     *
      * @return The name of the protocol.
      */
     virtual FName Name() const override;
 
     /**
      * Gets the version of this hub protocol.
-     * 
+     *
      * @return The protocol version.
      */
     virtual int Version() const override;
 
     /**
      * Serializes a hub message to a JSON string.
-     * 
+     *
      * @param InMessage The message to serialize.
-     * 
+     *
      * @return The serialized message string.
      */
     virtual FString SerializeMessage(const FHubMessage* InMessage) const override;
 
     /**
      * Parses a string containing one or more JSON messages into hub message objects.
-     * 
+     *
      * @param InMessage The string to parse.
-     * 
+     *
      * @return Array of parsed hub messages.
      */
     virtual TArray<TSharedPtr<FHubMessage>> ParseMessages(const FString& InMessage) const override;
