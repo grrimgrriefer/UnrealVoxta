@@ -24,7 +24,6 @@ void UVoxtaSocketHandler::EstablishConnection(const FString& ipv4Address, int po
 	m_hub->OnJson(RECEIVE_MESSAGE_EVENT_NAME).BindUObject(this, &UVoxtaSocketHandler::OnReceivedJsonMessage);
 	m_hub->Start();
 }
-
 void UVoxtaSocketHandler::Disconnect() const
 {
 	if (m_hub.IsValid())
@@ -37,7 +36,6 @@ void UVoxtaSocketHandler::Disconnect() const
 		m_hub->Stop();
 	}
 }
-
 bool UVoxtaSocketHandler::TrySendPayload(const FJsonObject* payload) const
 {
 	ensureAlways(m_hub.IsValid());
@@ -67,24 +65,20 @@ bool UVoxtaSocketHandler::TrySendPayload(const FJsonObject* payload) const
 	m_hub->SendJson(SEND_MESSAGE_EVENT_NAME, formattedPayload);
 	return true;
 }
-
 void UVoxtaSocketHandler::OnConnected()
 {
 	UE_LOGFMT(LogVoxta, Log, "[{0}] Socket connected", StaticClass()->GetName());
 	m_OnSocketConnected.Broadcast();
 }
-
 void UVoxtaSocketHandler::OnConnectionError(const FString& error)
 {
 	UE_LOGFMT(LogVoxta, Error, "[{0}] Socket connection error: {1}", StaticClass()->GetName(), error);
 	m_OnSocketConnectionError.Broadcast(error);
 }
-
 void UVoxtaSocketHandler::OnClosed()
 {
 	m_OnSocketClosed.Broadcast();
 }
-
 void UVoxtaSocketHandler::OnReceivedJsonMessage(const TArray<TSharedPtr<FJsonValue>>& payload)
 {
 	if (payload.IsEmpty() || payload[0]->Type != EJson::Object)

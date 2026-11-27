@@ -24,7 +24,6 @@ struct FResponseContainer
 	}
 };
 
-
 const UScriptStruct* FVoxtaTryAuthenticateTask::GetInstanceDataType() const
 {
 	return FInstanceDataType::StaticStruct();
@@ -42,6 +41,8 @@ EStateTreeRunStatus FVoxtaTryAuthenticateTask::EnterState(FStateTreeExecutionCon
 
 	if (!voxtaApiHandler)
 	{
+		UE_LOGFMT(LogVoxta, Error, "[{0}] Failed to resolve UVoxtaApiHandler.", StaticStruct()->GetName());
+		Super::ExitState(context, transitions);
 		return EStateTreeRunStatus::Failed;
 	}
 
@@ -120,17 +121,19 @@ EStateTreeRunStatus FVoxtaTryAuthenticateTask::EnterState(FStateTreeExecutionCon
 		});
 
 	instanceData.m_CharacterListDelegateHandle = voxtaApiHandler->OnResponse<FVoxtaPayload_CharacterListLoadedResponse>().AddLambda(
-		[responseContainer, CheckAndFinish](const FVoxtaPayload_CharacterListLoadedResponse& response)
-		{
-			UE_LOGFMT(LogVoxta, Log, "[{0}] Received CharacterList response.", StaticStruct()->GetName());
-			responseContainer->m_characterListResponse = response;
-			CheckAndFinish();
-		});
+			[responseContainer, CheckAndFinish](const FVoxtaPayload_CharacterListLoadedResponse& response)
+			{
+				UE_LOGFMT(LogVoxta, Log, "[{0}] Received CharacterList response.", StaticStruct()->GetName());
+				responseContainer->m_characterListResponse = response;
+				CheckAndFinish();
+			});
 
 	const bool sentRequest = voxtaApiHandler->TrySendAuthenticatePayload(UVoxtaApiHandler::CLIENT_NAME, UVoxtaApiHandler::CLIENT_VERSION);
 	if (!sentRequest)
 	{
 		UE_LOGFMT(LogVoxta, Error, "[{0}] Authenticate request failed to initiate.", StaticStruct()->GetName());
+		UnbindDelegates(instanceData, voxtaApiHandler);
+		Super::ExitState(context, transitions);
 		return EStateTreeRunStatus::Failed;
 	}
 
@@ -141,24 +144,30 @@ void FVoxtaTryAuthenticateTask::ExitState(FStateTreeExecutionContext& context, c
 	FInstanceDataType& instanceData = context.GetInstanceData(*this);
 	UVoxtaApiHandler* voxtaApiHandler = context.GetExternalDataPtr(m_VoxtaApiHandlerHandle);
 
-	if (voxtaApiHandler)
+	UnbindDelegates(instanceData, voxtaApiHandler);
+	Super::ExitState(context, transitions);
+}
+
+void FVoxtaTryAuthenticateTask::UnbindDelegates(FInstanceDataType& instanceData, UVoxtaApiHandler* voxtaApiHandler) const
+{
+	if (!voxtaApiHandler)
 	{
-		if (instanceData.m_WelcomeDelegateHandle.IsValid())
-		{
-			voxtaApiHandler->OnResponse<FVoxtaPayload_WelcomeResponse>().Remove(instanceData.m_WelcomeDelegateHandle);
-			instanceData.m_WelcomeDelegateHandle.Reset();
-		}
-		if (instanceData.m_ConfigurationDelegateHandle.IsValid())
-		{
-			voxtaApiHandler->OnResponse<FVoxtaPayload_ConfigurationResponse>().Remove(instanceData.m_ConfigurationDelegateHandle);
-			instanceData.m_ConfigurationDelegateHandle.Reset();
-		}
-		if (instanceData.m_CharacterListDelegateHandle.IsValid())
-		{
-			voxtaApiHandler->OnResponse<FVoxtaPayload_CharacterListLoadedResponse>().Remove(instanceData.m_CharacterListDelegateHandle);
-			instanceData.m_CharacterListDelegateHandle.Reset();
-		}
+		return;
 	}
 
-	Super::ExitState(context, transitions);
+	if (instanceData.m_WelcomeDelegateHandle.IsValid())
+	{
+		voxtaApiHandler->OnResponse<FVoxtaPayload_WelcomeResponse>().Remove(instanceData.m_WelcomeDelegateHandle);
+		instanceData.m_WelcomeDelegateHandle.Reset();
+	}
+	if (instanceData.m_ConfigurationDelegateHandle.IsValid())
+	{
+		voxtaApiHandler->OnResponse<FVoxtaPayload_ConfigurationResponse>().Remove(instanceData.m_ConfigurationDelegateHandle);
+		instanceData.m_ConfigurationDelegateHandle.Reset();
+	}
+	if (instanceData.m_CharacterListDelegateHandle.IsValid())
+	{
+			voxtaApiHandler->OnResponse<FVoxtaPayload_CharacterListLoadedResponse>().Remove(instanceData.m_CharacterListDelegateHandle);
+		instanceData.m_CharacterListDelegateHandle.Reset();
+	}
 }

@@ -37,4 +37,7 @@ public:
 
 protected:
 	virtual VoxtaClientState GetStateForTask(FStateTreeExecutionContext& context) const override { return VoxtaClientState::AttemptingToAuthenticate; }
+
+private:
+	void UnbindDelegates(FInstanceDataType& instanceData, UVoxtaApiHandler* voxtaApiHandler) const;
 };

@@ -48,4 +48,7 @@ public:
 
 protected:
 	virtual VoxtaClientState GetStateForTask(FStateTreeExecutionContext& context) const override { return VoxtaClientState::AttemptingToStartChat; }
+
+private:
+	void UnbindDelegates(FInstanceDataType& instanceData, UVoxtaApiHandler* voxtaApiHandler) const;
 };

@@ -26,6 +26,7 @@ EStateTreeRunStatus FVoxtaConversationTask::EnterState(FStateTreeExecutionContex
 	if (!voxtaApiHandler)
 	{
 		UE_LOGFMT(LogVoxta, Error, "[{0}] Failed to resolve UVoxtaApiHandler.", StaticStruct()->GetName());
+		Super::ExitState(context, transitions);
 		return EStateTreeRunStatus::Failed;
 	}
 
