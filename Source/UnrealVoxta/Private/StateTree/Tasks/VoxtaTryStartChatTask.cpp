@@ -3,8 +3,8 @@
 #include "VoxtaTryStartChatTask.h"
 #include "StateTreeExecutionContext.h"
 #include "VoxtaGlobals.h"
-#include "RawAPI/VoxtaApiHandler.h"
-#include "RawAPI/VoxtaPayloads.h"
+#include "Networking/VoxtaApiHandler.h"
+#include "Networking/VoxtaPayloads.h"
 #include "SubSystems/VoxtaStateTreeSubsystem.h"
 
 const UScriptStruct* FVoxtaTryStartChatTask::GetInstanceDataType() const

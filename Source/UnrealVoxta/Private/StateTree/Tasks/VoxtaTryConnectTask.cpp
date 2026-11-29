@@ -3,7 +3,7 @@
 #include "VoxtaTryConnectTask.h"
 #include "StateTreeExecutionContext.h"
 #include "VoxtaGlobals.h"
-#include "RawAPI/VoxtaApiHandler.h"
+#include "Networking/VoxtaApiHandler.h"
 #include "SubSystems/VoxtaStateTreeSubsystem.h"
 
 const UScriptStruct* FVoxtaTryConnectTask::GetInstanceDataType() const
