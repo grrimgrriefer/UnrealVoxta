@@ -31,6 +31,10 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		m_voxtaClient->EnsureConnectionWithServer();
 
+		m_charactersLoadedHandle = m_voxtaClient->OnCharactersLoaded().AddUObject(
+			this,
+			&UCharacterSubsystem::OnVoxtaCharactersLoaded
+		);
 		m_chatLoadingHandle = m_voxtaClient->OnChatLoadingProgress().AddLambda(
 			[this](const FText& statusText, float progress)
 			{
@@ -78,12 +82,23 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 				m_OnReplyCancelled.Broadcast(messageId, reason);
 				m_OnTranscriptEntryFinalized.Broadcast(messageId);
 			});
+
+		const TConstArrayView<FVoxtaCharacterData> availableCharacters = m_voxtaClient->GetAvailableCharacters();
+		if (!availableCharacters.IsEmpty())
+		{
+			OnVoxtaCharactersLoaded(availableCharacters);
+		}
 	}
 }
 void UCharacterSubsystem::Deinitialize()
 {
 	if (m_voxtaClient.IsValid())
 	{
+		if (m_charactersLoadedHandle.IsValid())
+		{
+			m_voxtaClient->OnCharactersLoaded().Remove(m_charactersLoadedHandle);
+			m_charactersLoadedHandle.Reset();
+		}
 		if (m_chatLoadingHandle.IsValid())
 		{
 			m_voxtaClient->OnChatLoadingProgress().Remove(m_chatLoadingHandle);
@@ -122,23 +137,29 @@ void UCharacterSubsystem::Deinitialize()
 	}
 	Super::Deinitialize();
 }
-bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& voxtaCharData)
+bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FString& characterId)
 {
 	ensureAlways(IsValid(npc));
-	ensureAlways(!voxtaCharData.m_Id.IsEmpty());
+	ensureAlways(!characterId.IsEmpty());
+	ensureAlways(!m_voxtaClient.IsValid());
+
+	if (!IsValid(npc) || characterId.IsEmpty() || !m_voxtaClient.IsValid())
+	{
+		return false;
+	}
 
 	if (m_registeredNpcs.Contains(npc))
 	{
 		UE_LOGFMT(LogVoxta, Error, "[{0}] Pawn {1} cannot be registered to {2} as it was already registered to {3}.",
 			StaticClass()->GetName(),
 			npc->GetName(),
-			voxtaCharData.m_Id,
+			characterId,
 			m_registeredNpcs[npc]);
 		return false;
 	}
 	else
 	{
-		const TWeakObjectPtr<APawn>* previousPawn = m_registeredNpcs.FindKey(voxtaCharData.m_Id);
+		const TWeakObjectPtr<APawn>* previousPawn = m_registeredNpcs.FindKey(characterId);
 		if (previousPawn != nullptr)
 		{
 			if (!previousPawn->IsValid())
@@ -146,28 +167,42 @@ bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& 
 				UE_LOGFMT(LogVoxta, Error, "[{0}] Pawn {1} cannot be registered to {2}. Another pawn has already been registered to it but has been deleted?",
 					StaticClass()->GetName(),
 					npc->GetName(),
-					voxtaCharData.m_Id);
+					characterId
+				);
 			}
 			else
 			{
 				UE_LOGFMT(LogVoxta, Error, "[{0}] Pawn {1} cannot be registered to {2}. Another pawn has already been registered to it but has been deleted?",
 					StaticClass()->GetName(),
 					npc->GetName(),
-					voxtaCharData.m_Id,
-					previousPawn->Get()->GetName());
+					characterId,
+					previousPawn->Get()->GetName()
+				);
 			}
 
 			return false;
 		}
 	}
 
-	m_registeredNpcs.Add(npc, voxtaCharData.m_Id);
-	if (IVoxtaCharacter* voxtaChar = Cast<IVoxtaCharacter>(npc))
+	m_registeredNpcs.Add(npc, characterId);
+
+	if (const FVoxtaCharacterData* charData = m_voxtaClient->TryGetCharacterById(characterId))
 	{
-		voxtaChar->OnRegistered(voxtaCharData);
+		if (IVoxtaCharacter* voxtaChar = Cast<IVoxtaCharacter>(npc))
+		{
+			voxtaChar->OnRegistered(*charData);
+		}
 	}
 
 	return true;
+}
+bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& voxtaCharData)
+{
+	return TryRegisterNPC(npc, voxtaCharData.m_Id);
+}
+bool UCharacterSubsystem::RegisterPawn(APawn* pawn, const FString& characterId)
+{
+	return TryRegisterNPC(pawn, characterId);
 }
 bool UCharacterSubsystem::IsNpcRegistered(const APawn* npc) const
 {
@@ -290,4 +325,34 @@ APawn* UCharacterSubsystem::TryGetNearestNPC(const APawn* player) const
 	}
 
 	return nearestNpc;
+}
+void UCharacterSubsystem::OnVoxtaCharactersLoaded(const TConstArrayView<FVoxtaCharacterData>& loadedCharacters)
+{
+	ensureAlways(m_voxtaClient.IsValid());
+	if (!m_voxtaClient.IsValid())
+	{
+		return;
+	}
+
+	for (const auto& [weakPawn, characterId] : m_registeredNpcs)
+	{
+		if (APawn* npc = weakPawn.Get())
+		{
+			if (const FVoxtaCharacterData* charData = m_voxtaClient->TryGetCharacterById(characterId))
+			{
+				if (IVoxtaCharacter* voxtaChar = Cast<IVoxtaCharacter>(npc))
+				{
+					voxtaChar->OnRegistered(*charData);
+				}
+			}
+			else
+			{
+				UE_LOGFMT(LogVoxta, Warning, "[{0}] Pawn {1} was registered with character ID '{2}', but it was not found in loaded Voxta characters.",
+					StaticClass()->GetName(),
+					npc->GetName(),
+					characterId
+				);
+			}
+		}
+	}
 }

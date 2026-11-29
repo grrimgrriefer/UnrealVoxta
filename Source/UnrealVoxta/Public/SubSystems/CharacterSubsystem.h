@@ -51,7 +51,9 @@ public:
 	virtual void Deinitialize() override;
 
 	// Pawn mapping
+	bool TryRegisterNPC(APawn* npc, const FString& characterId);
 	bool TryRegisterNPC(APawn* npc, const FVoxtaCharacterData& voxtaCharData);
+	bool RegisterPawn(APawn* pawn, const FString& characterId);
 	bool IsNpcRegistered(const APawn* conversableNPC) const;
 	void UnregisterNPC(APawn* npc);
 	APawn* FindPawnByCharacterId(const FString& characterId) const;
@@ -69,10 +71,13 @@ public:
 	APawn* TryGetNearestNPC(const APawn* player) const;
 
 private:
+	void OnVoxtaCharactersLoaded(const TConstArrayView<FVoxtaCharacterData>& loadedCharacters);
+
 	UPROPERTY(Transient)
 	TMap<TWeakObjectPtr<APawn>, FString> m_registeredNpcs;
 
 	TWeakInterfacePtr<IVoxtaClient> m_voxtaClient;
+	FDelegateHandle m_charactersLoadedHandle;
 	FDelegateHandle m_chatStartedHandle;
 	FDelegateHandle m_chatLoadingHandle;
 	FDelegateHandle m_chatEndedHandle;
