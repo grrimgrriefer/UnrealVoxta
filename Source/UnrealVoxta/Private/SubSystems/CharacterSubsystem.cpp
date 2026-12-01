@@ -3,13 +3,12 @@
 #include "SubSystems/CharacterSubsystem.h"
 #include "VoxtaClientState.h"
 #include "VoxtaGlobals.h"
+#include "Audio/VoxtaAudioPlaybackHandler.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Interfaces/VoxtaCharacter.h"
 #include "Interfaces/VoxtaClient.h"
-#include "StateTree/VoxtaStateTreeTags.h"
-#include "StateTree/Tasks/VoxtaTryStartChatTask.h"
-#include "SubSystems/VoxtaStateTreeSubsystem.h"
+#include "VoxtaUserConfiguration.h"
 
 bool UCharacterSubsystem::ShouldCreateSubsystem(UObject* outer) const
 {
@@ -31,6 +30,11 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		m_voxtaClient->EnsureConnectionWithServer();
 
+		m_audioPlaybackHandler = NewObject<UVoxtaAudioPlaybackHandler>(this);
+		const FVoxtaUserConfiguration& userConfig = m_voxtaClient->GetUserConfiguration();
+		m_audioPlaybackHandler->Initialize(userConfig.m_VoxtaServerIpv4, userConfig.m_VoxtaServerPort);
+		m_audioPlaybackHandler->m_OnPlaybackFinished.AddUObject(this, &UCharacterSubsystem::OnSpeechPlaybackFinished);
+
 		m_charactersLoadedHandle = m_voxtaClient->OnCharactersLoaded().AddUObject(
 			this,
 			&UCharacterSubsystem::OnVoxtaCharactersLoaded
@@ -50,6 +54,17 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{
 				m_OnChatEnded.Broadcast();
 			});
+		m_replyStartedHandle = m_voxtaClient->OnReplyStarted().AddLambda(
+			[this](const FString& messageId, const FString& senderId)
+			{
+				APawn* speakerPawn = FindPawnByCharacterId(senderId);
+				if (!speakerPawn)
+				{
+					speakerPawn = GetCurrentConversationNpc();
+				}
+				ensureAlways(m_audioPlaybackHandler);
+				m_audioPlaybackHandler->StartReply(messageId, senderId, speakerPawn);
+			});
 		m_userMessageHandle = m_voxtaClient->OnUserMessageReceived().AddLambda(
 			[this](const FText& messageText)
 			{
@@ -59,6 +74,8 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			[this](const FVoxtaReplyChunkData& chunkData)
 			{
 				m_OnReplyChunkReceived.Broadcast(chunkData);
+				ensureAlways(m_audioPlaybackHandler);
+				m_audioPlaybackHandler->ProcessReplyChunk(chunkData);
 
 				if (!chunkData.m_Text.IsEmpty())
 				{
@@ -75,12 +92,18 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{
 				m_OnReplyEnded.Broadcast(messageId);
 				m_OnTranscriptEntryFinalized.Broadcast(messageId);
+
+				ensureAlways(m_audioPlaybackHandler);
+				m_audioPlaybackHandler->FinalizeReply(messageId);
 			});
 		m_replyCancelledHandle = m_voxtaClient->OnReplyCancelled().AddLambda(
 			[this](const FString& messageId, const FString& reason)
 			{
 				m_OnReplyCancelled.Broadcast(messageId, reason);
 				m_OnTranscriptEntryFinalized.Broadcast(messageId);
+
+				ensureAlways(m_audioPlaybackHandler);
+				m_audioPlaybackHandler->CancelPlayback();
 			});
 
 		const TConstArrayView<FVoxtaCharacterData> availableCharacters = m_voxtaClient->GetAvailableCharacters();
@@ -92,6 +115,13 @@ void UCharacterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 }
 void UCharacterSubsystem::Deinitialize()
 {
+	if (m_audioPlaybackHandler)
+	{
+		m_audioPlaybackHandler->CancelPlayback();
+		m_audioPlaybackHandler->m_OnPlaybackFinished.RemoveAll(this);
+		m_audioPlaybackHandler = nullptr;
+	}
+
 	if (m_voxtaClient.IsValid())
 	{
 		if (m_charactersLoadedHandle.IsValid())
@@ -113,6 +143,11 @@ void UCharacterSubsystem::Deinitialize()
 		{
 			m_voxtaClient->OnChatEnded().Remove(m_chatEndedHandle);
 			m_chatEndedHandle.Reset();
+		}
+		if (m_replyStartedHandle.IsValid())
+		{
+			m_voxtaClient->OnReplyStarted().Remove(m_replyStartedHandle);
+			m_replyStartedHandle.Reset();
 		}
 		if (m_userMessageHandle.IsValid())
 		{
@@ -141,7 +176,7 @@ bool UCharacterSubsystem::TryRegisterNPC(APawn* npc, const FString& characterId)
 {
 	ensureAlways(IsValid(npc));
 	ensureAlways(!characterId.IsEmpty());
-	ensureAlways(!m_voxtaClient.IsValid());
+	ensureAlways(m_voxtaClient.IsValid());
 
 	if (!IsValid(npc) || characterId.IsEmpty() || !m_voxtaClient.IsValid())
 	{
@@ -326,6 +361,11 @@ APawn* UCharacterSubsystem::TryGetNearestNPC(const APawn* player) const
 
 	return nearestNpc;
 }
+bool UCharacterSubsystem::IsPlayingSpeechAudio() const
+{
+	ensureAlways(m_audioPlaybackHandler);
+	return m_audioPlaybackHandler && m_audioPlaybackHandler->IsPlayingAudio();
+}
 void UCharacterSubsystem::OnVoxtaCharactersLoaded(const TConstArrayView<FVoxtaCharacterData>& loadedCharacters)
 {
 	ensureAlways(m_voxtaClient.IsValid());
@@ -355,4 +395,9 @@ void UCharacterSubsystem::OnVoxtaCharactersLoaded(const TConstArrayView<FVoxtaCh
 			}
 		}
 	}
+}
+void UCharacterSubsystem::OnSpeechPlaybackFinished(const FString& messageId)
+{
+	m_OnSpeechPlaybackFinished.Broadcast(messageId);
+	NotifyPlaybackComplete(messageId);
 }

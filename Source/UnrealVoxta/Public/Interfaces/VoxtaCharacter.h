@@ -7,6 +7,8 @@
 #include "UObject/Interface.h"
 #include "VoxtaCharacter.generated.h"
 
+class UAudioComponent;
+
 UINTERFACE()
 class UVoxtaCharacter : public UInterface
 {
@@ -25,4 +27,5 @@ class UNREALVOXTA_API IVoxtaCharacter
 public:
 	virtual void OnRegistered(const FVoxtaCharacterData& VoxtaCharData) {};
 	virtual void OnUnregistered() {};
+	virtual UAudioComponent* GetVoiceAudioComponent() const;
 };

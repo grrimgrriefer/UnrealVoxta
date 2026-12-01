@@ -10,6 +10,6 @@ public class UnrealVoxta : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(["Core", "CoreUObject", "DeveloperSettings", "StateTreeModule", "GameplayTags"]);
 
-		PrivateDependencyModuleNames.AddRange(["Engine", "Json", "JsonUtilities", "SignalR"]);
+		PrivateDependencyModuleNames.AddRange(["Engine", "Json", "JsonUtilities", "HTTP", "SignalR"]);
 	}
 }

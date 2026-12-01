@@ -9,6 +9,7 @@
 #include "CharacterSubsystem.generated.h"
 
 class IVoxtaClient;
+class UVoxtaAudioPlaybackHandler;
 struct FVoxtaCharacterData;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnActiveNpcChanged, APawn*);
@@ -21,6 +22,7 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FOnReplyEnded, const FString&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnReplyCancelled, const FString&, const FString&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnTranscriptChunkAdded, const FText&, const FString&, const FString&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnTranscriptEntryFinalized, const FString&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnSpeechPlaybackFinished, const FString&);
 
 /**
  * High-level subsystem for Voxta integration.
@@ -45,6 +47,7 @@ public:
 	FOnReplyCancelled m_OnReplyCancelled;
 	FOnTranscriptChunkAdded m_OnTranscriptChunkAdded;
 	FOnTranscriptEntryFinalized m_OnTranscriptEntryFinalized;
+	FOnSpeechPlaybackFinished m_OnSpeechPlaybackFinished;
 
 	virtual bool ShouldCreateSubsystem(UObject* outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
@@ -69,18 +72,23 @@ public:
 	APawn* GetCurrentConversationNpc() const;
 	bool IsInOngoingConversation() const;
 	APawn* TryGetNearestNPC(const APawn* player) const;
+	bool IsPlayingSpeechAudio() const;
 
 private:
 	void OnVoxtaCharactersLoaded(const TConstArrayView<FVoxtaCharacterData>& loadedCharacters);
+	void OnSpeechPlaybackFinished(const FString& messageId);
 
 	UPROPERTY(Transient)
 	TMap<TWeakObjectPtr<APawn>, FString> m_registeredNpcs;
+	UPROPERTY(Transient)
+	TObjectPtr<UVoxtaAudioPlaybackHandler> m_audioPlaybackHandler;
 
 	TWeakInterfacePtr<IVoxtaClient> m_voxtaClient;
 	FDelegateHandle m_charactersLoadedHandle;
 	FDelegateHandle m_chatStartedHandle;
 	FDelegateHandle m_chatLoadingHandle;
 	FDelegateHandle m_chatEndedHandle;
+	FDelegateHandle m_replyStartedHandle;
 	FDelegateHandle m_userMessageHandle;
 	FDelegateHandle m_replyChunkHandle;
 	FDelegateHandle m_replyEndedHandle;
