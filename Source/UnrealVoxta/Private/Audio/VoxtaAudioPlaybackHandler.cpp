@@ -313,26 +313,57 @@ bool UVoxtaAudioPlaybackHandler::ParseWavOrPcm(
 		while (pos + 8 <= dataSize)
 		{
 			const uint8* chunkId = data + pos;
-			const uint32 chunkSize = *reinterpret_cast<const uint32*>(data + pos + 4);
-			pos += 8;
+			uint32 chunkSize = 0;
+			FMemory::Memcpy(&chunkSize, data + pos + 4, sizeof(uint32));
+			const int32 chunkDataPos = pos + 8;
 
-			if (FMemory::Memcmp(chunkId, "fmt ", 4) == 0 && pos + 16 <= dataSize)
+			if (FMemory::Memcmp(chunkId, "fmt ", 4) == 0 && chunkDataPos + 16 <= dataSize)
 			{
-				outChannels = *reinterpret_cast<const uint16*>(data + pos + 2);
-				outSampleRate = *reinterpret_cast<const uint32*>(data + pos + 4);
+				uint16 channels = 1;
+				uint32 sampleRate = defaultSampleRate;
+				FMemory::Memcpy(&channels, data + chunkDataPos + 2, sizeof(uint16));
+				FMemory::Memcpy(&sampleRate, data + chunkDataPos + 4, sizeof(uint32));
+
+				outChannels = channels;
+				outSampleRate = sampleRate;
+
+				pos = chunkDataPos + static_cast<int32>(chunkSize);
+				if (chunkSize % 2 != 0)
+				{
+					pos++;
+				}
 			}
 			else if (FMemory::Memcmp(chunkId, "data", 4) == 0)
 			{
-				pcmStart = data + pos;
-				pcmSize = (pos + static_cast<int32>(chunkSize) <= dataSize)
-					? static_cast<int32>(chunkSize)
-					: (dataSize - pos);
-			}
+				pcmStart = data + chunkDataPos;
+				const int32 availableBytes = dataSize - chunkDataPos;
 
-			pos += chunkSize;
-			if (chunkSize % 2 != 0)
+				// 0xFFFFFFFF or 0 indicates streaming/unknown chunk size; read remaining available bytes
+				if (chunkSize == 0xFFFFFFFF || chunkSize == 0 || static_cast<int64>(chunkSize) > availableBytes)
+				{
+					pcmSize = FMath::Max(0, availableBytes);
+				}
+				else
+				{
+					pcmSize = static_cast<int32>(chunkSize);
+				}
+
+				// The audio data extends from here. Stop parsing to avoid treating PCM samples as RIFF headers.
+				break;
+			}
+			else
 			{
-				pos++;
+				// Skip metadata chunks (e.g. JUNK, LIST, bext)
+				if (chunkSize == 0 || chunkDataPos + static_cast<int64>(chunkSize) > dataSize)
+				{
+					break;
+				}
+
+				pos = chunkDataPos + static_cast<int32>(chunkSize);
+				if (chunkSize % 2 != 0)
+				{
+					pos++;
+				}
 			}
 		}
 
@@ -344,6 +375,7 @@ bool UVoxtaAudioPlaybackHandler::ParseWavOrPcm(
 		}
 	}
 
+	// Fallback for headerless raw PCM (used by providers like F5-TTS)
 	outSampleRate = defaultSampleRate;
 	outChannels = defaultChannels;
 	outPcmBytes.SetNumUninitialized(dataSize);
